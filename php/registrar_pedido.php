@@ -9,6 +9,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 if (empty($_SESSION['id_usuario'])) {
     header('Location: ../auth/login.php?expired=1');
     exit;

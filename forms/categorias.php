@@ -8,11 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261130-central-report" />
   <link rel="stylesheet" href="css/nav.css?v=20260930-ingreso-icon-1" />
   <link rel="stylesheet" href="css/home.css?v=20260927-3" />
   <link rel="stylesheet" href="css/pages.css" />
-  <link rel="stylesheet" href="css/modals.css?v=20260930-cart-clear-1" />
+  <link rel="stylesheet" href="css/modals.css?v=20261124-modal-1" />
   <link rel="stylesheet" href="css/business-menu.css?v=20260927-1" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
@@ -20,20 +20,6 @@
   <header id="navigation">
     <?php include __DIR__ . '/navegacion.php'; ?>
   </header>
-  <?php
-    require_once __DIR__ . '/../BD/conexion.php';
-    if (empty($_SESSION['csrf_token'])) {
-      $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    }
-    $pdo = obtenerConexion();
-    $favoriteItemIds = [];
-    if (!empty($_SESSION['id_usuario'])) {
-      $favoriteStatement = $pdo->prepare('SELECT id_menu_item FROM favorito WHERE id_usuario = ? AND id_menu_item IS NOT NULL');
-      $favoriteStatement->execute([(int) $_SESSION['id_usuario']]);
-      $favoriteItemIds = array_map('intval', $favoriteStatement->fetchAll(PDO::FETCH_COLUMN));
-    }
-  ?>
-
   <main id="app-content">
     <section class="cat-page">
       <?php
@@ -69,7 +55,6 @@
         }
 
         $coverImg  = htmlspecialchars($coverImg);
-        $coverImg  = htmlspecialchars($coverImg);
         $catIcon   = !empty($categoria['icon'])         ? htmlspecialchars($categoria['icon'])         : '🌱';
         $catName   = !empty($categoria['nombre'])       ? htmlspecialchars($categoria['nombre'])       : 'Categoría';
         $catDesc   = !empty($categoria['descripcion'])  ? htmlspecialchars($categoria['descripcion'])  : '';
@@ -93,7 +78,7 @@
           <option value="relevance" <?= ($orden ?? '') === 'relevance' ? 'selected' : '' ?>>Relevancia</option>
           <option value="low" <?= ($orden ?? '') === 'low' ? 'selected' : '' ?>>Precio: menor</option>
           <option value="high" <?= ($orden ?? '') === 'high' ? 'selected' : '' ?>>Precio: mayor</option>
-        </select><script>(function(c){if(!c||c.dataset.validacionCampo)return;c.dataset.validacionCampo='1';var e=c.nextElementSibling&&c.nextElementSibling.classList.contains('field-error-inline')?c.nextElementSibling:document.createElement('small');e.className='field-error-inline';e.style.cssText='display:block;color:#c62828;font-size:12px;margin-top:4px;min-height:1em;';if(!e.parentNode)c.insertAdjacentElement('afterend',e);function v(){var x=c.required&&!c.value.trim(),i=x||!c.validity.valid;e.textContent=i?(x?'Este campo es obligatorio.':c.validationMessage):'';c.setAttribute('aria-invalid',i?'true':'false');return!i}['input','change','blur'].forEach(function(t){c.addEventListener(t,v)});if(c.form)c.form.addEventListener('submit',function(a){if(!v())a.preventDefault()})})(document.currentScript.previousElementSibling);</script>
+        </select>
       </div>
       <div class="cat-items-inner">
         <div class="items-grid" id="itemsGrid">
@@ -145,6 +130,12 @@
   <script>
     window.shizenLayoutReady = Promise.resolve();
   </script>
-  <script src="js/app.js?v=20260930-cart-clear-1"></script>
+    <script src="js/cart.js?v=20261127-split-1"></script>
+    <script src="js/notifications.js?v=20261127-split-1"></script>
+    <script src="js/modals.js?v=20261127-split-1"></script>
+    <script src="js/ui.js?v=20261127-split-1"></script>
+    <script src="js/ratings.js?v=20261127-split-1"></script>
+    <script src="js/member-bento.js?v=20261127-split-1"></script>
+    <script src="js/app.js?v=20261127-split-1"></script>
 </body>
 </html>

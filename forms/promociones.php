@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261130-central-report" />
   <link rel="stylesheet" href="css/nav.css?v=20260930-ingreso-icon-1" />
   <link rel="stylesheet" href="css/pages.css" />
-  <link rel="stylesheet" href="css/modals.css?v=20260930-cart-clear-1" />
+  <link rel="stylesheet" href="css/modals.css?v=20261124-modal-1" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
@@ -97,6 +97,12 @@
   <script>
     window.shizenLayoutReady = Promise.resolve();
   </script>
-  <script src="js/app.js?v=20260930-cart-clear-1"></script>
+    <script src="js/cart.js?v=20261127-split-1"></script>
+    <script src="js/notifications.js?v=20261127-split-1"></script>
+    <script src="js/modals.js?v=20261127-split-1"></script>
+    <script src="js/ui.js?v=20261127-split-1"></script>
+    <script src="js/ratings.js?v=20261127-split-1"></script>
+    <script src="js/member-bento.js?v=20261127-split-1"></script>
+    <script src="js/app.js?v=20261127-split-1"></script>
 </body>
 </html>

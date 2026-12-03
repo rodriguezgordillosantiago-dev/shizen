@@ -44,6 +44,11 @@ if (!$usuario) {
     mostrarErrorLogin($redirect);
 }
 
+$idUsuario = (int) ($usuario['id_usuario'] ?? $usuario['id'] ?? 0);
+session_regenerate_id(true);
+$_SESSION['id_usuario'] = $idUsuario;
+shizen_bloquear_si_baneado($idUsuario);
+
 $rol = strtolower(trim($usuario['rol'] ?? 'usuario'));
 
 if ($rol !== 'usuario') {
@@ -70,8 +75,6 @@ if ($rol !== 'usuario') {
     mostrarErrorLogin($redirect);
 }
 
-session_regenerate_id(true);
-$_SESSION['id_usuario'] = $usuario['id_usuario'] ?? $usuario['id'] ?? null;
 $_SESSION['usuario_nombre'] = $usuario['nombre'];
 $_SESSION['usuario_apellido'] = $usuario['apellido'] ?? '';
 $_SESSION['usuario_email'] = $usuario['email'];

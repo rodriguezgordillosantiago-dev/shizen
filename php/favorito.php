@@ -7,6 +7,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 if (empty($_SESSION['id_usuario']) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
     http_response_code(403);
     exit('Solicitud no válida.');
@@ -31,7 +34,7 @@ if ($menuItemId) {
     if ($favId) {
         $pdo->prepare('DELETE FROM favorito WHERE id_favorito = ?')->execute([$favId]);
     } else {
-        $pdo->prepare('INSERT INTO favorito (id_usuario, id_negocio, id_menu_item, fecha_reg) VALUES (?, ?, ?, CURDATE()) ON DUPLICATE KEY UPDATE id_menu_item = VALUES(id_menu_item), fecha_reg = CURDATE()')
+        $pdo->prepare('INSERT INTO favorito (id_usuario, id_negocio, id_menu_item, fecha_reg) VALUES (?, ?, ?, CURRENT_DATE)')
             ->execute([$userId, $businessId, $menuItemId]);
     }
 } elseif ($businessId) {
@@ -42,7 +45,7 @@ if ($menuItemId) {
     if ($favId) {
         $pdo->prepare('DELETE FROM favorito WHERE id_favorito = ?')->execute([$favId]);
     } else {
-        $pdo->prepare('INSERT INTO favorito (id_usuario, id_negocio, id_menu_item, fecha_reg) VALUES (?, ?, NULL, CURDATE()) ON DUPLICATE KEY UPDATE id_menu_item = NULL, fecha_reg = CURDATE()')
+        $pdo->prepare('INSERT INTO favorito (id_usuario, id_negocio, id_menu_item, fecha_reg) VALUES (?, ?, NULL, CURRENT_DATE)')
             ->execute([$userId, $businessId]);
     }
 } else {
@@ -53,7 +56,7 @@ if ($menuItemId) {
 $redirect = (string) ($_POST['redirect'] ?? '');
 $redirect = preg_replace('#^php/#', '', $redirect);
 if ($redirect === '' || str_contains($redirect, '://') || str_starts_with($redirect, '//') || str_contains($redirect, "\r") || str_contains($redirect, "\n")) {
-    $redirect = $businessId ? 'negocio.php?id=' . (int) $businessId : 'favoritos.php';
+    $redirect = $businessId ? 'negocio.php?id=' . (int) $businessId : '../index.php';
 }
 
 header('Location: ' . $redirect);

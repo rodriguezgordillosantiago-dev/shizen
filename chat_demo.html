@@ -1,0 +1,237 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shizen · Chat del pedido y ayuda</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7ef;--card:#fffefb;--ink:#1d3322;--mut:#6b7d6d;--g:#2f7d3e;--gh:#276b35;--o:#f47b20;--line:#e4ebdf;--in:#ffffff;--chip:#eaf3e5;--soft:#f6f9f2;box-sizing:border-box}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Manrope,system-ui,sans-serif;padding:20px 14px;padding-top:max(20px,env(safe-area-inset-top,0px));padding-bottom:max(20px,env(safe-area-inset-bottom,0px))}
+h1{font-size:1.15rem;margin:0 0 4px;font-weight:800}
+.sub{color:var(--mut);font-size:.85rem;margin:0 0 18px;max-width:70ch}
+.wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:22px;max-width:900px;margin:0 auto}
+.col>h2{font-size:.9rem;margin:0 0 8px;color:var(--mut);font-weight:600}
+.entry{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.phone{background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:0 10px 30px rgba(47,125,62,.12);height:min(600px,calc(100dvh - 150px));min-height:440px;display:flex;flex-direction:column;overflow:hidden}
+.top{background:var(--g);color:#fff;padding:12px 14px 12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top b{font-weight:800;font-size:1rem}
+.top small{display:block;font-weight:400;opacity:.9;font-size:.75rem}
+.who{display:flex;align-items:center;gap:10px;min-width:0}
+.av{width:42px;height:42px;border-radius:50%;background:#fff;color:var(--g);display:grid;place-items:center;font-weight:800;font-size:.9rem;overflow:hidden;flex:none}
+.av img{width:100%;height:100%;object-fit:cover}
+.call{width:42px;height:42px;border-radius:50%;border:0;background:var(--o);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;box-shadow:0 4px 12px rgba(244,123,32,.4)}
+.call svg{width:20px;height:20px}
+.info{padding:10px 14px;font-size:.8rem;color:var(--mut);background:var(--soft);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.b{max-width:82%;padding:9px 12px;border-radius:16px;font-size:.88rem;line-height:1.35;background:var(--in);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.b.me{align-self:flex-end;background:var(--g);color:#fff;border-color:transparent;border-bottom-right-radius:4px;border-bottom-left-radius:16px}
+.b small{display:block;opacity:.7;font-size:.68rem;margin-top:3px}
+.sys{align-self:center;font-size:.75rem;color:var(--mut);background:var(--chip);padding:4px 10px;border-radius:99px;text-align:center}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px}
+.chip,.act{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:6px 12px;font:600 .78rem Manrope,sans-serif;white-space:nowrap;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.act{background:transparent;color:var(--g);border-color:var(--g)}
+.act.warn{color:var(--o);border-color:var(--o)}
+.act.solid{background:var(--g);color:#fff}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+input{flex:1;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:10px 14px;font:.88rem Manrope,sans-serif;min-width:0}
+.send{width:42px;border:0;border-radius:50%;background:var(--g);color:#fff;font-size:1rem;cursor:pointer}
+.done{flex:1;padding:22px 18px;display:flex;flex-direction:column;gap:12px;justify-content:center}
+.done h3{margin:0;font-size:1.05rem}
+.done p{margin:0;color:var(--mut);font-size:.86rem}
+.done .row{display:flex;gap:8px;flex-wrap:wrap}
+button:focus-visible,input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.reset{margin:16px auto 0;display:block}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--gh);color:#fff;padding:10px 16px;border-radius:99px;font-size:.84rem;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.pane-chat{display:flex;flex-direction:column;flex:1;min-height:0}
+.pane-order{display:none}
+.col.desk{grid-column:1/-1}
+.col.desk .phone{flex-direction:row;height:580px;border-radius:14px}
+.col.desk .pane-order{display:block;flex:1;padding:26px 28px;overflow:auto;background:var(--soft);border-right:1px solid var(--line)}
+.col.desk .pane-chat{flex:none;width:390px}
+.pane-order h3{margin:0 0 4px;font-size:1.2rem}
+.pane-order .mut{margin:0;color:var(--mut);font-size:.88rem}
+.steps{list-style:none;padding:0;margin:22px 0;display:grid;gap:14px}
+.steps li{display:flex;gap:10px;align-items:center;font-size:.92rem;color:var(--mut)}
+.steps i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+.steps li.on{color:var(--ink);font-weight:600}
+.steps li.on i{background:var(--g);border-color:var(--g)}
+.steps li.now i{background:var(--o);border-color:var(--o)}
+.items{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:8px;font-size:.9rem;max-width:380px}
+.items div{display:flex;justify-content:space-between}
+.items .tot{font-weight:800;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+@media (max-width:760px){.col.desk .pane-order{display:none}.col.desk .pane-chat{width:auto;flex:1}.col.desk .phone{height:min(600px,calc(100dvh - 150px))}}
+@media (max-width:600px){body{padding:12px 8px}.wrap{gap:20px}.phone{border-radius:18px}.msgs{padding:10px}.b{max-width:88%}input{font-size:16px}}
+</style>
+</head>
+<body>
+<h1>Chat de Shizen: pedido y ayuda</h1>
+<p class="sub">Dos accesos: el chat con el repartidor solo existe dentro del pedido en camino, y el de soporte se abre desde Ayuda. Al entregar, el chat desaparece de las dos apps (en la base de datos se conserva para el admin).</p>
+<div class="wrap">
+  <div class="col" id="c-col"><h2>App del cliente: desde dónde se abre</h2>
+    <div class="entry" id="entry" role="group" aria-label="Abrir el chat desde"></div>
+    <div class="entry" id="view" role="group" aria-label="Tipo de pantalla"></div>
+    <div class="phone">
+      <div class="pane-order" id="c-order"></div>
+      <div class="pane-chat">
+      <div class="top"><div id="c-title"></div><button class="call" id="c-call" aria-label="Llamar al repartidor"></button></div>
+      <div class="info" id="c-info"></div>
+      <div class="msgs" id="c-msgs" aria-live="polite"></div>
+      <div class="chips" id="c-chips"></div>
+      <form id="c-form"><input id="c-in" placeholder="Escribe un mensaje…" aria-label="Mensaje"><button class="send" aria-label="Enviar">➤</button></form>
+      <div class="done" id="c-done" hidden>
+        <h3>Pedido entregado</h3>
+        <p>El chat con el repartidor ya no está disponible. Si algo salió mal con tu domicilio, cuéntanos y lo revisamos.</p>
+        <div class="row"><button class="act solid" id="inv">Ver factura</button></div>
+      </div>
+      </div>
+    </div>
+  </div>
+  <div class="col"><h2>App del repartidor</h2>
+    <div class="phone">
+      <div class="top"><div><b>Pedido #PED-1042</b><small>Laura · Cra 15 #93-20</small></div><button class="call" id="r-call" aria-label="Llamar al cliente"></button></div>
+      <div class="info" id="r-info"></div>
+      <div class="msgs" id="r-msgs" aria-live="polite"></div>
+      <div class="chips" id="r-chips"></div>
+      <form id="r-form"><input id="r-in" placeholder="Escribe al cliente…" aria-label="Mensaje"><button class="send" aria-label="Enviar">➤</button></form>
+      <div class="done" id="r-done" hidden>
+        <h3>Pedido entregado</h3>
+        <p>Este chat ya no está disponible. Cuando salgas con otro pedido, su chat aparecerá aquí.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<button class="act reset" id="reset">Reiniciar demo</button>
+<div id="toast" hidden></div>
+
+<script>
+/* ===== Capa de datos: reemplaza por tu backend (REST, WebSocket, Supabase, Firebase…) =====
+   Regla clave: la visibilidad del chat con el repartidor la decide el estado del pedido, en el servidor. */
+const ChatService = (() => {
+  let convs, order, ls = [];
+  const now = () => new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  const emit = () => ls.forEach(f => f());
+  return {
+    init(){
+      order = {id:'PED-1042', estado:'en_camino', repartidor:{nombre:'Carlos Ruiz', foto:null}}; // foto = URL de repartidores.foto_url (null muestra las iniciales)
+      convs = {
+        soporte:{msgs:[], answered:false},
+        repartidor:{retenido:false, msgs:[{from:'repartidor', text:'Hola Laura, ya recogí tu pedido y voy en camino.', t:now()}]}
+      };
+      emit();
+    },
+    order: () => order,
+    conv: id => convs[id],
+    subscribe: f => ls.push(f),
+    send(id, from, text){ // aquí iría el POST / insert en mensajes
+      if (!text.trim()) return;
+      if (id === 'repartidor' && order.estado !== 'en_camino') return; // el servidor también lo rechaza
+      convs[id].msgs.push({from, text:text.trim(), t:now()}); emit();
+    },
+    system(id, text){ convs[id].msgs.push({from:'sistema', text, t:now()}); emit(); },
+    entregar(){ order.estado = 'entregado'; emit(); },   // el chat se oculta solo, sin cerrarlo ni borrarlo
+    retener(){ convs.repartidor.retenido = true; }       // reporte: se conserva para el admin
+  };
+})();
+
+/* ===== UI ===== */
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const entries = {pedido:'Desde el pedido', ayuda:'Desde Ayuda'};
+const quickRep = ['Estoy en la puerta','Llego en 5 min','No encuentro la dirección','Te llamo ahora'];
+const quickCli = ['¿Cuánto falta?','Déjalo en portería','Baja por favor','Ya bajo'];
+const phoneIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>';
+let mode = 'pedido', toastT, view = 'movil';
+const avatar = r => r.foto ? `<span class="av"><img src="${esc(r.foto)}" alt="Foto de ${esc(r.nombre)}"></span>` : `<span class="av" aria-hidden="true">${esc(r.nombre.split(' ').map(w=>w[0]).join('').slice(0,2))}</span>`;
+
+function toast(t){ const el=$('toast'); el.textContent=t; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>el.hidden=true,2200); }
+function bubbles(c, me, el){
+  el.innerHTML = c.msgs.map(m => m.from==='sistema'
+    ? `<div class="sys">${esc(m.text)}</div>`
+    : `<div class="b ${m.from===me?'me':''}">${esc(m.text)}<small>${m.from==='admin'?'Equipo Shizen · ':''}${m.t}</small></div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+function chips(list, role, id, el){
+  el.innerHTML = list.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+  el.querySelectorAll('.chip').forEach(b => b.onclick = () => ChatService.send(id, role, b.dataset.t));
+}
+function setMode(m, fromHash){
+  mode = m;
+  if (!fromHash) { try{ location.hash = m; }catch(e){} }
+  renderAll();
+}
+
+function renderCliente(){
+  const o = ChatService.order(), delivered = o.estado === 'entregado';
+  const pedido = mode === 'pedido', showChat = !(pedido && delivered);
+  $('entry').innerHTML = Object.keys(entries).map(k=>`<button class="chip" aria-pressed="${k===mode}" data-m="${k}">${entries[k]}</button>`).join('');
+  $('entry').querySelectorAll('button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+  $('c-title').innerHTML = pedido ? `<div class="who">${avatar(o.repartidor)}<div><b>${esc(o.repartidor.nombre)}</b><small>Tu repartidor · Pedido #PED-1042</small></div></div>` : '<b>Ayuda</b><small>Equipo Shizen</small>';
+  $('c-call').innerHTML = phoneIcon;
+  $('c-call').hidden = !(pedido && !delivered);
+  $('c-info').hidden = !showChat;
+  $('c-info').innerHTML = pedido ? '<span>Tu repartidor va en camino</span>' : '<span>Cuéntanos qué pasó con tu pedido</span>';
+  ['c-msgs','c-chips','c-form'].forEach(id => $(id).hidden = !showChat);
+  $('c-done').hidden = showChat;
+  if (showChat){
+    bubbles(ChatService.conv(pedido?'repartidor':'soporte'), 'cliente', $('c-msgs'));
+    chips(pedido ? quickCli : [], 'cliente', 'repartidor', $('c-chips'));
+  }
+}
+function renderRepartidor(){
+  const delivered = ChatService.order().estado === 'entregado';
+  $('r-call').innerHTML = phoneIcon; $('r-call').hidden = delivered;
+  ['r-info','r-msgs','r-chips','r-form'].forEach(id => $(id).hidden = delivered);
+  $('r-done').hidden = !delivered;
+  if (delivered) return;
+  $('r-info').innerHTML = '<span>En camino al cliente</span><button class="act" id="deliver">Marcar entregado</button>';
+  $('deliver').onclick = () => ChatService.entregar();
+  bubbles(ChatService.conv('repartidor'), 'repartidor', $('r-msgs'));
+  chips(quickRep, 'repartidor', 'repartidor', $('r-chips'));
+}
+function renderView(){
+  $('view').innerHTML = [['movil','Celular'],['pc','Computador']].map(([k,t])=>`<button class="chip" aria-pressed="${k===view}" data-v="${k}">${t}</button>`).join('');
+  $('view').querySelectorAll('button').forEach(b=>b.onclick=()=>{ view=b.dataset.v; renderAll(); });
+  $('c-col').classList.toggle('desk', view==='pc');
+}
+/* Solo en computador: resumen del pedido a la izquierda, chat acoplado a la derecha */
+function renderOrder(){
+  const d = ChatService.order().estado === 'entregado';
+  const st = [['Pedido confirmado','on'],['Preparado','on'],['En camino', d?'on':'on now'],['Entregado', d?'on':'']];
+  $('c-order').innerHTML = `<h3>Pedido #PED-1042</h3><p class="mut">Restaurante Vegano Central · Cra 15 #93-20</p>
+    <ol class="steps">${st.map(([t,c])=>`<li class="${c}"><i></i>${t}</li>`).join('')}</ol>
+    <div class="items"><div><span>1 × Granola Bowl</span><span>$24.000</span></div><div><span>2 × Bowl de Quinoa</span><span>$52.000</span></div><div class="tot"><span>Total</span><span>$76.000</span></div></div>`;
+}
+function renderAll(){ renderCliente(); renderRepartidor(); renderView(); renderOrder(); }
+ChatService.subscribe(renderAll);
+
+function reportar(){
+  ChatService.retener();
+  ChatService.system('soporte','Tu reporte quedó vinculado al pedido #PED-1042.');
+  ChatService.send('soporte','cliente','Quiero reportar un problema con el pedido #PED-1042.');
+  setMode('ayuda'); botReply();
+}
+$('inv').onclick = () => toast('Abriendo la factura del pedido #PED-1042…');
+/* En producción: <a href="tel:..."> o un número enmascarado de tu proveedor de telefonía */
+$('c-call').onclick = () => toast('Llamando al repartidor…');
+$('r-call').onclick = () => toast('Llamando al cliente…');
+
+$('c-form').onsubmit = e => { e.preventDefault(); const v=$('c-in').value; $('c-in').value='';
+  ChatService.send(mode==='pedido'?'repartidor':'soporte','cliente',v); if(mode==='ayuda') botReply(); };
+$('r-form').onsubmit = e => { e.preventDefault(); const v=$('r-in').value; $('r-in').value=''; ChatService.send('repartidor','repartidor',v); };
+
+/* Simula la respuesta del admin (en producción responde una persona desde el panel) */
+function botReply(){
+  const s = ChatService.conv('soporte'); if (s.answered) return; s.answered = true;
+  setTimeout(() => ChatService.send('soporte','admin','Hola, soy del equipo Shizen. Ya estamos revisando tu caso y te escribimos por aquí.'), 1400);
+}
+addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(entries[h] && h!==mode) setMode(h,true); });
+$('reset').onclick = () => ChatService.init();
+const h0 = location.hash.slice(1); if (entries[h0]) mode = h0;
+ChatService.init();
+</script>
+</body>
+</html>

@@ -6,6 +6,9 @@ if (session_status() === PHP_SESSION_NONE) {
   session_start();
 }
 
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 require_once __DIR__ . '/../clases/Validador.php';
 require_once __DIR__ . '/../clases/Usuario.php';
 
@@ -41,7 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       exit;
     } catch (PDOException $e) {
       error_log('Error al crear cuenta de usuario: ' . $e->getMessage());
-      $errores[] = $e->getCode() === '23000' ? 'Este correo ya está registrado.' : 'No fue posible crear la cuenta.';
+      $errores[] = $e->getCode() === '23505'
+        ? 'Este correo ya está registrado. Prueba con otro o inicia sesión.'
+        : 'No fue posible crear la cuenta.';
     } catch (RuntimeException $e) {
       error_log('Error de conexión al crear cuenta de usuario: ' . $e->getMessage());
       $errores[] = 'No fue posible conectar con la base de datos.';

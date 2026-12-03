@@ -7,6 +7,9 @@ require_once __DIR__ . '/../clases/Validador.php';
 session_name('SHIZEN_CLIENTE_SESSION');
 session_start();
 
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 $registro = $_SESSION['registro_negocio'] ?? null;
 if (!$registro) {
     header('Location: registro_negocio.php');

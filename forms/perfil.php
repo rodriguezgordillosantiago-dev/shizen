@@ -12,10 +12,9 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-require_once __DIR__ . '/../BD/conexion.php';
+require_once __DIR__ . '/../clases/Perfil.php';
 require_once __DIR__ . '/../funciones/funciones.php';
 
-$pdo = obtenerConexion();
 $userId = (int)($_SESSION['id_usuario'] ?? 0);
 
 $nombrePerfil = trim(($_SESSION['usuario_nombre'] ?? '') . ' ' . ($_SESSION['usuario_apellido'] ?? ''));
@@ -24,42 +23,17 @@ $avatarFiles = glob(__DIR__ . '/../assets/Perfil/*.{png,jpg,jpeg,webp}', GLOB_BR
 $defaultAvatar = $avatarFiles ? 'assets/Perfil/' . basename($avatarFiles[0]) : '';
 $avatarPerfil = $_SESSION['usuario_avatar'] ?? $defaultAvatar;
 
-$stmtOrders = $pdo->prepare(
-    "SELECT p.id_pedido, p.descripcion, p.estado, p.fecha_creacion, n.nombre AS negocio_nombre,
-            c.total, e.estado AS entrega_estado
-     FROM pedido p
-     LEFT JOIN negocios n ON n.id_negocio = p.id_negocio
-     LEFT JOIN compra c ON c.id_pedido = p.id_pedido
-     LEFT JOIN entrega e ON e.id_compra = c.id_compra
-     WHERE p.id_usuario = ?
-     AND (
-    LOWER(p.estado) IN ('en camino', 'entregado') OR LOWER (COALESCE(e.estado, '')) IN ('en camino', 'entregado'))
-     ORDER BY p.fecha_creacion DESC"
-);
-$stmtOrders->execute([$userId]);
-$orders = $stmtOrders->fetchAll();
-
-$stmtReviews = $pdo->prepare(
-    'SELECT cal.id_calificacion, cal.puntuacion, cal.comentario, cal.fecha, n.nombre AS negocio_nombre, n.logo_url
-     FROM calificacion cal
-     JOIN negocios n ON n.id_negocio = cal.id_negocio
-     WHERE cal.id_usuario = ?
-     ORDER BY cal.fecha DESC'
-);
-$stmtReviews->execute([$userId]);
-$reviews = $stmtReviews->fetchAll();
+$profileData = Perfil::obtenerDatos($userId);
+$orders = $profileData['orders'];
+$reviews = $profileData['reviews'];
 foreach ($reviews as &$r) $r['logo_url'] = resolverImagenUrl($r['logo_url'] ?? '');
 unset($r);
 
-$stmtBiz = $pdo->prepare('SELECT n.id_negocio, n.nombre, n.logo_url, COALESCE(AVG(c.puntuacion), 0) rating FROM favorito f JOIN negocios n ON n.id_negocio = f.id_negocio LEFT JOIN calificacion c ON c.id_negocio = n.id_negocio WHERE f.id_usuario = ? AND f.id_menu_item IS NULL GROUP BY n.id_negocio, n.nombre, n.logo_url ORDER BY n.nombre');
-$stmtBiz->execute([$userId]);
-$businesses = $stmtBiz->fetchAll();
+$businesses = $profileData['businesses'];
 foreach ($businesses as &$b) $b['logo_url'] = resolverImagenUrl($b['logo_url'] ?? '');
 unset($b);
 
-$stmtDishes = $pdo->prepare('SELECT m.id_menu_item, m.nombre AS plato_nombre, m.precio, m.imagen_url, m.id_categoria, n.id_negocio, n.nombre AS negocio_nombre FROM favorito f JOIN menu_items m ON m.id_menu_item = f.id_menu_item LEFT JOIN negocios n ON n.id_negocio = m.id_negocio WHERE f.id_usuario = ? AND f.id_menu_item IS NOT NULL ORDER BY m.nombre');
-$stmtDishes->execute([$userId]);
-$dishes = $stmtDishes->fetchAll();
+$dishes = $profileData['dishes'];
 foreach ($dishes as &$d) $d['imagen_url'] = resolverImagenUrl($d['imagen_url'] ?? '');
 unset($d);
 ?>
@@ -75,11 +49,11 @@ unset($d);
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/styles.css?v=20261130-central-report" />
     <link rel="stylesheet" href="css/nav.css?v=20260930-ingreso-icon-1" />
     <link rel="stylesheet" href="css/pages.css" />
-    <link rel="stylesheet" href="css/modals.css?v=20260930-cart-clear-1" />
-    <link rel="stylesheet" href="css/perfil.css?v=logout-animation-1" />
+    <link rel="stylesheet" href="css/modals.css?v=20261124-modal-1" />
+    <link rel="stylesheet" href="css/perfil.css?v=20261124-fav-btn-1" />
 </head>
 
 <body>
@@ -219,43 +193,77 @@ unset($d);
                     <div class="profile-section">
                         <?php if ($businesses || $dishes): ?>
                         <?php if ($businesses): ?>
-                        <h3 style="font-size:1.05rem;font-weight:700;color:#1b3a1d;margin:8px 0 12px;">Restaurantes
-                            Favoritos</h3>
-                        <div
-                            style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:20px;">
-                            <?php foreach ($businesses as $b): ?>
-                            <a href="php/negocio.php?id=<?= (int)$b['id_negocio'] ?>"
-                                style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-                                <img src="<?= htmlspecialchars($b['logo_url'] ?: 'assets/logo.png') ?>" alt=""
-                                    style="width:44px;height:44px;border-radius:8px;object-fit:cover;">
-                                <div>
-                                    <strong
-                                        style="display:block;font-size:0.95rem;color:#1b3a1d;"><?= htmlspecialchars($b['nombre']) ?></strong>
-                                    <small style="color:#f59e0b;">&#9733;
-                                        <?= number_format((float)$b['rating'], 1) ?></small>
+                        <section aria-labelledby="fav-rest" class="fav-section" style="margin-bottom:28px;">
+                            <h2 id="fav-rest" style="margin:0 0 12px;font-size:18px;font-weight:700;color:var(--ink,#14301f);">Restaurantes favoritos</h2>
+                            <div class="fav-grid">
+                                <?php foreach ($businesses as $b): ?>
+                                <div class="fav" data-fav-card>
+                                    <a class="fav-link" href="php/negocio.php?id=<?= (int)$b['id_negocio'] ?>">
+                                        <span class="thumb">
+                                            <img src="<?= htmlspecialchars($b['logo_url'] ?: 'assets/logo.png') ?>" alt="Logo de <?= htmlspecialchars($b['nombre']) ?>">
+                                        </span>
+                                        <span class="info">
+                                            <h3><?= htmlspecialchars($b['nombre']) ?></h3>
+                                            <p class="sub"><?php if ((float)$b['rating'] > 0): ?>
+                                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.5 5.7 21.1l1.5-7L2 9.3l7-.8z"/></svg>
+                                                <span class="score"><?= number_format((float)$b['rating'], 1) ?></span>
+                                            <?php else: ?>
+                                                Sin calificaciones
+                                            <?php endif; ?></p>
+                                        </span>
+                                    </a>
+                                    <form class="fav-remove-form" method="post" action="php/favorito.php" onsubmit="return removeProfileFavorite(event, this)">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="id_negocio" value="<?= (int)$b['id_negocio'] ?>">
+                                        <input type="hidden" name="redirect" value="../forms/perfil.php">
+                                        <button class="fav-remove-btn" type="submit" aria-label="Eliminar de favoritos" title="Eliminar de favoritos">
+                                            <svg class="heart" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 2.7 4.5 6.4 4.5c2 0 3.7 1.1 5.6 3.2 1.9-2.1 3.6-3.2 5.6-3.2 3.7 0 5.5 3.8 4 7.2C19.5 16.4 12 21 12 21z"/></svg>
+                                        </button>
+                                    </form>
                                 </div>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </section>
                         <?php endif; ?>
+
                         <?php if ($dishes): ?>
-                        <h3 style="font-size:1.05rem;font-weight:700;color:#1b3a1d;margin:8px 0 12px;">Platos Favoritos
-                        </h3>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;">
-                            <?php foreach ($dishes as $d): ?>
-                            <a href="php/categorias.php?categoria=<?= (int)($d['id_categoria'] ?? 1) ?>"
-                                style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-                                <img src="<?= htmlspecialchars($d['imagen_url'] ?: 'assets/logo.png') ?>" alt=""
-                                    style="width:44px;height:44px;border-radius:8px;object-fit:cover;">
-                                <div>
-                                    <strong
-                                        style="display:block;font-size:0.95rem;color:#1b3a1d;"><?= htmlspecialchars($d['plato_nombre']) ?></strong>
-                                    <small
-                                        style="color:#16a34a;font-weight:600;">$<?= number_format((float)$d['precio'], 0, ',', '.') ?></small>
+                        <section aria-labelledby="fav-platos" class="fav-section">
+                            <h2 id="fav-platos" style="margin:0 0 12px;font-size:18px;font-weight:700;color:var(--ink,#14301f);">Platos favoritos</h2>
+                            <div class="fav-grid">
+                                <?php foreach ($dishes as $d): ?>
+                                <?php
+                                $dishModalJson = htmlspecialchars(json_encode([
+                                    "id" => (int)$d['id_menu_item'],
+                                    "name" => $d['plato_nombre'],
+                                    "price" => (float)$d['precio'],
+                                    "restaurant" => $d['negocio_nombre'] ?: 'Shizen',
+                                    "businessId" => (int)($d['id_negocio'] ?? 0),
+                                    "img" => $d['imagen_url'] ?: 'assets/logo.png'
+                                ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8');
+                                ?>
+                                <div class="fav" data-fav-card>
+                                    <a class="fav-link" href="php/categorias.php?categoria=<?= (int)($d['id_categoria'] ?? 1) ?>" onclick="event.preventDefault(); if (typeof openProductModal === 'function') openProductModal(<?= $dishModalJson ?>, false);">
+                                        <span class="thumb">
+                                            <img src="<?= htmlspecialchars($d['imagen_url'] ?: 'assets/logo.png') ?>" alt="Imagen de <?= htmlspecialchars($d['plato_nombre']) ?>">
+                                        </span>
+                                        <span class="info">
+                                            <h3><?= htmlspecialchars($d['plato_nombre']) ?></h3>
+                                            <p class="sub"><span class="price">$<?= number_format((float)$d['precio'], 0, ',', '.') ?></span></p>
+                                        </span>
+                                    </a>
+                                    <form class="fav-remove-form" method="post" action="php/favorito.php" onsubmit="return removeProfileFavorite(event, this)">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="id_menu_item" value="<?= (int)$d['id_menu_item'] ?>">
+                                        <input type="hidden" name="id_negocio" value="<?= (int)($d['id_negocio'] ?? 0) ?>">
+                                        <input type="hidden" name="redirect" value="../forms/perfil.php">
+                                        <button class="fav-remove-btn" type="submit" aria-label="Eliminar de favoritos" title="Eliminar de favoritos">
+                                            <svg class="heart" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 2.7 4.5 6.4 4.5c2 0 3.7 1.1 5.6 3.2 1.9-2.1 3.6-3.2 5.6-3.2 3.7 0 5.5 3.8 4 7.2C19.5 16.4 12 21 12 21z"/></svg>
+                                        </button>
+                                    </form>
                                 </div>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </section>
                         <?php endif; ?>
                         <?php else: ?>
                         <div class="uprofile-empty" id="ufollowingEmpty">
@@ -323,6 +331,38 @@ unset($d);
         var modal = document.getElementById('editProfileModal');
         var picker = document.getElementById('editEmojiPicker');
 
+        window.removeProfileFavorite = function(event, form) {
+            event.preventDefault();
+            var card = form.closest('[data-fav-card]');
+            var section = form.closest('.fav-section');
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin'
+            }).then(function(res) {
+                if (!res.ok) { form.submit(); return; }
+                if (card) card.remove();
+                var stat = document.getElementById('ustatFollowing');
+                if (stat) {
+                    var n = Math.max(0, (parseInt(stat.textContent, 10) || 1) - 1);
+                    stat.textContent = n;
+                }
+                if (section && !section.querySelector('[data-fav-card]')) {
+                    section.remove();
+                }
+                var panel = document.getElementById('uprofile-following');
+                if (panel && !panel.querySelector('[data-fav-card]')) {
+                    var wrap = panel.querySelector('.profile-section');
+                    if (wrap && !document.getElementById('ufollowingEmpty')) {
+                        wrap.innerHTML = '<div class="uprofile-empty" id="ufollowingEmpty"><p>Aún no tienes favoritos.</p></div>';
+                    }
+                }
+            }).catch(function() {
+                form.submit();
+            });
+            return false;
+        };
+
         window.openUprofileSection = function(section, button) {
             document.querySelectorAll('#view-user-profile .profile-tab-content').forEach(function(panel) {
                 panel.classList.remove('active');
@@ -372,7 +412,13 @@ unset($d);
         });
     })();
     </script>
-    <script src="js/app.js?v=20260930-cart-clear-1"></script>
+      <script src="js/cart.js?v=20261127-split-1"></script>
+      <script src="js/notifications.js?v=20261127-split-1"></script>
+      <script src="js/modals.js?v=20261127-split-1"></script>
+      <script src="js/ui.js?v=20261127-split-1"></script>
+      <script src="js/ratings.js?v=20261127-split-1"></script>
+      <script src="js/member-bento.js?v=20261127-split-1"></script>
+      <script src="js/app.js?v=20261127-split-1"></script>
 </body>
 
 </html>

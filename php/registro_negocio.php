@@ -5,6 +5,8 @@ require_once __DIR__ . '/../clases/Validador.php';
 require_once __DIR__ . '/../clases/Usuario.php';
 session_name('SHIZEN_CLIENTE_SESSION');
 session_start();
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
 
 $errores = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -21,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($validador->esValido()) {
     $email = (string)$validador->obtener('email');
     if (Usuario::emailExiste($email)) {
-      $errores[] = 'Este correo ya se encuentra en uso.';
+      $errores[] = 'Este correo ya está registrado. Prueba con otro o inicia sesión.';
     } else {
       $nombre = (string)$validador->obtener('nombre');
       $nombre_negocio = $nombre;

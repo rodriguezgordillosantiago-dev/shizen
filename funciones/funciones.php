@@ -7,6 +7,9 @@
  * ---------------------------------------------------------
  */
 
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 /** Limpia espacios y convierte caracteres especiales a entidades HTML seguras. */
 function limpiarTexto(?string $valor): string {
     $valor = trim($valor ?? "");

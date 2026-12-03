@@ -1,4 +1,28 @@
+<?php
+require_once __DIR__ . '/../clases/CatalogoInicio.php';
+
+$homeDataError = false;
+try {
+    $homeData = CatalogoInicio::obtenerDatos(!empty($_SESSION['id_usuario']));
+} catch (PDOException $e) {
+    error_log('Error al cargar los datos de inicio: ' . $e->getMessage());
+    $homeDataError = true;
+    $homeData = CatalogoInicio::datosVacios();
+}
+
+$allCategories = $homeData['categorias'];
+$categoryCounts = $homeData['conteosPorCategoria'];
+$businesses = $homeData['negocios'];
+$dbCategories = $homeData['categoriasDestacadas'];
+$dbFeeds = $homeData['feeds'];
+$feed0Items = $homeData['feedPrincipal'];
+[$item0, $item1, $item2, $item3] = $homeData['itemsDestacados'];
+$insight0 = $homeData['insightPrincipal'];
+?>
 <div class="view active" id="view-home">
+  <?php if ($homeDataError): ?>
+    <p class="load-error" role="alert">No fue posible cargar el catálogo. Inténtalo de nuevo más tarde.</p>
+  <?php endif; ?>
   <section class="hero-section">
     <h1>
       Si tienes
@@ -102,24 +126,6 @@
         <div class="filter-track-wrapper">
           <div class="filter-track" id="filterTrack" role="region" aria-label="Categorías de platos">
         <?php
-        require_once __DIR__ . "/../clases/Categoria.php";
-        $allCategories = [];
-        $categoryCounts = [];
-        try {
-            $allCategories = Categoria::obtenerTodas();
-        } catch (Throwable $e) {
-            $allCategories = [];
-        }
-        try {
-            $countRows = Database::getConnection()->query(
-                "SELECT id_categoria, COUNT(*) AS total FROM menu_items WHERE id_categoria IS NOT NULL GROUP BY id_categoria"
-            )->fetchAll();
-            foreach ($countRows as $row) {
-                $categoryCounts[(int)$row["id_categoria"]] = (int)$row["total"];
-            }
-        } catch (Throwable $e) {
-            $categoryCounts = [];
-        }
         $cardThemes = ["card-comidas", "card-cenas", "card-bowls", "card-postres", "card-bebidas", "card-desayunos", "card-todos"];
         $spotlightColors = ["rgba(255,100,0,.40)", "rgba(168,0,255,.38)", "rgba(0,180,216,.38)", "rgba(247,37,133,.40)", "rgba(0,100,255,.38)", "rgba(255,160,0,.40)", "rgba(99,102,241,.35)"];
         foreach ($allCategories as $idx => $cat):
@@ -152,26 +158,7 @@
         <h3 id="business-band-title">Negocios mejor calificados</h3>
         <p class="business-band-sub">Descubre los favoritos de nuestra comunidad.</p>
         <div class="business-scroll">
-          <?php
-          require_once __DIR__ . '/../BD/conexion.php';
-          require_once __DIR__ . '/../funciones/funciones.php';
-          $businesses = obtenerConexion()->query(
-              "SELECT n.id_negocio, n.nombre, n.logo_url, n.direccion,
-                      COALESCE(r.rating, 0) AS rating, COALESCE(o.order_count, 0) AS order_count
-               FROM negocios n
-               JOIN menu_items m ON m.id_negocio = n.id_negocio
-               LEFT JOIN (
-                   SELECT id_negocio, AVG(puntuacion) AS rating
-                   FROM calificacion GROUP BY id_negocio
-               ) r ON r.id_negocio = n.id_negocio
-               LEFT JOIN (
-                   SELECT id_negocio, COUNT(*) AS order_count
-                   FROM pedido GROUP BY id_negocio
-               ) o ON o.id_negocio = n.id_negocio
-               GROUP BY n.id_negocio, n.nombre, n.logo_url, n.direccion, r.rating, o.order_count
-               ORDER BY rating DESC, n.nombre"
-          )->fetchAll();
-          foreach ($businesses as $business):
+          <?php foreach ($businesses as $business):
             $logo = resolverImagenUrl($business['logo_url'] ?? '');
           ?>
             <a class="business-card client-card" href="php/negocio.php?id=<?= (int)$business['id_negocio'] ?>">
@@ -244,6 +231,7 @@
         </script>
     </div>
   </section>
+  <?php if (empty($_SESSION['id_usuario'])): ?>
   <section class="join-section" id="registro" tabindex="-1">
     <div class="section-header">
       <h2>Únete a Shizen</h2>
@@ -278,7 +266,7 @@
             class="btn-join"
             href="php/registro_usuario.php"
           >
-            Crear cuenta
+            ¡Regístrate ahora!
           </a>
         </div>
       </div>
@@ -308,7 +296,7 @@
             class="btn-join"
             href="php/registro_negocio.php"
           >
-            Empezar registro
+            ¡Regístrate ahora!
           </a>
         </div>
       </div>
@@ -343,4 +331,102 @@
       </div>
     </div>
   </section>
+  <?php else: ?>
+  <script>
+    window.shizenUserLoggedIn = true;
+    window.CATEGORIES = <?= json_encode($dbCategories, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+    window.MEMBER_BENTO_FEEDS = <?= json_encode($dbFeeds, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+  </script>
+  <section class="member-bento" id="memberBento" aria-label="Tendencias de Shizen">
+    <div class="member-bento-heading">
+      <div>
+        <span class="member-bento-kicker">Lo que está pasando</span>
+        <h2>Descubre qué está eligiendo la comunidad</h2>
+      </div>
+      <div class="member-bento-controls" role="tablist" aria-label="Filtrar recomendaciones">
+        <button type="button" class="active" data-bento-feed="0" role="tab" aria-selected="true" onclick="selectMemberBentoFeed(0, true)">Más pedidos</button>
+        <button type="button" data-bento-feed="1" role="tab" aria-selected="false" onclick="selectMemberBentoFeed(1, true)">Recién llegados</button>
+        <button type="button" data-bento-feed="2" role="tab" aria-selected="false" onclick="selectMemberBentoFeed(2, true)">En tendencia</button>
+      </div>
+    </div>
+    <div class="member-bento-progress" aria-hidden="true">
+      <span id="memberBentoProgress"></span>
+    </div>
+    <div class="member-bento-grid" id="memberBentoGrid" aria-live="polite">
+      <button
+        type="button"
+        class="member-bento-card member-bento-featured"
+        id="memberBentoPrimary"
+        style="<?= !empty($item0['img']) ? 'background-image: url(&quot;' . htmlspecialchars($item0['img'], ENT_QUOTES, 'UTF-8') . '&quot;)' : '' ?>"
+        onclick='openProductModal(<?= json_encode($item0, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= !empty($item0["originalPrice"]) ? "true" : "false" ?>)'
+      >
+        <div class="member-bento-shade"></div>
+        <span class="member-bento-rank" id="memberBentoPrimaryRank"><?= htmlspecialchars($feed0Items[0]['rank'] ?? '#1', ENT_QUOTES, 'UTF-8') ?></span>
+        <div class="member-bento-content">
+          <span class="member-bento-label" id="memberBentoPrimaryLabel"><?= htmlspecialchars($feed0Items[0]['label'] ?? 'Más pedido esta semana', ENT_QUOTES, 'UTF-8') ?></span>
+          <h3 id="memberBentoPrimaryName"><?= htmlspecialchars($item0['name'] ?? 'Plato destacado', ENT_QUOTES, 'UTF-8') ?></h3>
+          <p id="memberBentoPrimaryMeta"><?= htmlspecialchars(($item0['restaurant'] ?? 'Shizen') . ' · ' . ($item0['rating'] ?? '4.8') . ' · ' . ($item0['time'] ?? '25–35 min'), ENT_QUOTES, 'UTF-8') ?></p>
+          <span class="member-bento-link">Ver detalle <b>&rarr;</b></span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="member-bento-card member-bento-dish"
+        id="memberBentoSecond"
+        style="<?= !empty($item1['img']) ? 'background-image: url(&quot;' . htmlspecialchars($item1['img'], ENT_QUOTES, 'UTF-8') . '&quot;)' : '' ?>"
+        onclick='openProductModal(<?= json_encode($item1, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= !empty($item1["originalPrice"]) ? "true" : "false" ?>)'
+      >
+        <div class="member-bento-shade"></div>
+        <span class="member-bento-rank" id="memberBentoSecondRank"><?= htmlspecialchars($feed0Items[1]['rank'] ?? '#2', ENT_QUOTES, 'UTF-8') ?></span>
+        <div class="member-bento-content">
+          <span class="member-bento-label" id="memberBentoSecondLabel"><?= htmlspecialchars($feed0Items[1]['label'] ?? 'Segundo favorito', ENT_QUOTES, 'UTF-8') ?></span>
+          <h3 id="memberBentoSecondName"><?= htmlspecialchars($item1['name'] ?? 'Segundo favorito', ENT_QUOTES, 'UTF-8') ?></h3>
+          <p id="memberBentoSecondMeta"><?= htmlspecialchars(($item1['restaurant'] ?? 'Shizen') . ' · ' . ($item1['rating'] ?? '4.8'), ENT_QUOTES, 'UTF-8') ?></p>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="member-bento-card member-bento-dish"
+        id="memberBentoThird"
+        style="<?= !empty($item2['img']) ? 'background-image: url(&quot;' . htmlspecialchars($item2['img'], ENT_QUOTES, 'UTF-8') . '&quot;)' : '' ?>"
+        onclick='openProductModal(<?= json_encode($item2, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= !empty($item2["originalPrice"]) ? "true" : "false" ?>)'
+      >
+        <div class="member-bento-shade"></div>
+        <span class="member-bento-rank" id="memberBentoThirdRank"><?= htmlspecialchars($feed0Items[2]['rank'] ?? '#3', ENT_QUOTES, 'UTF-8') ?></span>
+        <div class="member-bento-content">
+          <span class="member-bento-label" id="memberBentoThirdLabel"><?= htmlspecialchars($feed0Items[2]['label'] ?? 'Completa el podio', ENT_QUOTES, 'UTF-8') ?></span>
+          <h3 id="memberBentoThirdName"><?= htmlspecialchars($item2['name'] ?? 'Tercer favorito', ENT_QUOTES, 'UTF-8') ?></h3>
+          <p id="memberBentoThirdMeta"><?= htmlspecialchars(($item2['restaurant'] ?? 'Shizen') . ' · ' . ($item2['rating'] ?? '4.8'), ENT_QUOTES, 'UTF-8') ?></p>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="member-bento-card member-bento-dish member-bento-fourth"
+        id="memberBentoFourth"
+        style="<?= !empty($item3['img']) ? 'background-image: url(&quot;' . htmlspecialchars($item3['img'], ENT_QUOTES, 'UTF-8') . '&quot;)' : '' ?>"
+        onclick='openProductModal(<?= json_encode($item3, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= !empty($item3["originalPrice"]) ? "true" : "false" ?>)'
+      >
+        <div class="member-bento-shade"></div>
+        <span class="member-bento-rank" id="memberBentoFourthRank"><?= htmlspecialchars($feed0Items[3]['rank'] ?? '#4', ENT_QUOTES, 'UTF-8') ?></span>
+        <div class="member-bento-content">
+          <span class="member-bento-label" id="memberBentoFourthLabel"><?= htmlspecialchars($feed0Items[3]['label'] ?? 'Favorito de la comunidad', ENT_QUOTES, 'UTF-8') ?></span>
+          <h3 id="memberBentoFourthName"><?= htmlspecialchars($item3['name'] ?? 'Favorito de la comunidad', ENT_QUOTES, 'UTF-8') ?></h3>
+          <p id="memberBentoFourthMeta"><?= htmlspecialchars(($item3['restaurant'] ?? 'Shizen') . ' · ' . ($item3['rating'] ?? '4.8'), ENT_QUOTES, 'UTF-8') ?></p>
+        </div>
+      </button>
+
+      <div class="member-bento-card member-bento-insight">
+        <span class="member-bento-impact-number" id="memberBentoInsightValue"><?= htmlspecialchars($insight0['value'], ENT_QUOTES, 'UTF-8') ?></span>
+        <div>
+          <span class="member-bento-label" id="memberBentoInsightLabel"><?= htmlspecialchars($insight0['label'], ENT_QUOTES, 'UTF-8') ?></span>
+          <h3 id="memberBentoInsightTitle"><?= htmlspecialchars($insight0['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+          <p id="memberBentoInsightText"><?= htmlspecialchars($insight0['text'], ENT_QUOTES, 'UTF-8') ?></p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <?php endif; ?>
 </div>

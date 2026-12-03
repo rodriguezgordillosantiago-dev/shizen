@@ -103,7 +103,7 @@ class Pedido
                 $negocioId,
                 $descripcion,
                 $direccionEntrega,
-                'Pendiente'
+                'pendiente'
             ]);
 
             $pedidoId = (int) $pdo->lastInsertId();
@@ -147,7 +147,7 @@ class Pedido
                 $pedidoId,
                 $total,
                 $metodoPago,
-                'Pendiente',
+                'pendiente',
                 $tokenTransaccion
             ]);
 
@@ -157,7 +157,7 @@ class Pedido
                 VALUES (?, ?, NOW(), ?)
             ');
             $deliveryCode = (string) random_int(100000, 999999);
-            $stmtEntrega->execute([$compraId, 'Pendiente', $deliveryCode]);
+            $stmtEntrega->execute([$compraId, 'pendiente', $deliveryCode]);
 
             $pdo->commit();
             return $pedidoId;

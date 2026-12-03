@@ -6,6 +6,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -19,7 +22,7 @@ if (empty($_SESSION['csrf_token'])) {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/styles.css?v=20261130-central-report" />
     <link rel="stylesheet" href="css/nav.css?v=20261001-orders-icon-1" />
     <link rel="stylesheet" href="css/home.css?v=20261001-promo-green-1" />
     <link rel="stylesheet" href="css/pages.css?v=20260816-1" />
@@ -27,7 +30,7 @@ if (empty($_SESSION['csrf_token'])) {
     <link rel="stylesheet" href="css/registro_usuario.css" />
     <link rel="stylesheet" href="css/registro_negocio.css" />
     <link rel="stylesheet" href="css/registro_repartidor.css" />
-    <link rel="stylesheet" href="css/modals.css?v=20260930-cart-clear-1" />
+    <link rel="stylesheet" href="css/modals.css?v=20261124-modal-1" />
   </head>
   <body>
     <header id="navigation">
@@ -43,6 +46,12 @@ if (empty($_SESSION['csrf_token'])) {
       window.shizenCategoryUrl = 'php/categorias.php';
     </script>
     <script src="js/layout.js?v=20260912-1"></script>
-    <script src="js/app.js?v=20260930-cart-clear-1"></script>
+      <script src="js/cart.js?v=20261127-split-1"></script>
+      <script src="js/notifications.js?v=20261127-split-1"></script>
+      <script src="js/modals.js?v=20261127-split-1"></script>
+      <script src="js/ui.js?v=20261127-split-1"></script>
+      <script src="js/ratings.js?v=20261127-split-1"></script>
+      <script src="js/member-bento.js?v=20261127-split-1"></script>
+      <script src="js/app.js?v=20261127-split-1"></script>
   </body>
 </html>

@@ -8,6 +8,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_bloquear_si_baneado();
+
 $isJson = isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json');
 
 function responder(bool $success, string $mensaje, int $status = 200, ?int $pedidoId = null, bool $isJson = false): void
@@ -72,18 +75,29 @@ $ahora = date('Y-m-d H:i:s');
 
 // 1. Guardar calificación de negocio si se envió
 if ($scoreNegocio && $scoreNegocio >= 1 && $scoreNegocio <= 5 && !empty($pedido['id_negocio'])) {
-    $stmtNeg = $pdo->prepare(
-        "INSERT INTO calificacion (id_negocio, id_usuario, comentario, fecha, puntuacion)
-         VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE comentario = VALUES(comentario), fecha = VALUES(fecha), puntuacion = VALUES(puntuacion)"
-    );
-    $stmtNeg->execute([
-        (int) $pedido['id_negocio'],
-        (int) $_SESSION['id_usuario'],
-        $comentarioNegocio !== '' ? $comentarioNegocio : null,
-        $ahora,
-        $scoreNegocio
-    ]);
+    $chkNeg = $pdo->prepare('SELECT 1 FROM calificacion WHERE id_negocio = ? AND id_usuario = ? LIMIT 1');
+    $chkNeg->execute([(int) $pedido['id_negocio'], (int) $_SESSION['id_usuario']]);
+    if ($chkNeg->fetchColumn()) {
+        $pdo->prepare(
+            'UPDATE calificacion SET comentario = ?, fecha = ?, puntuacion = ? WHERE id_negocio = ? AND id_usuario = ?'
+        )->execute([
+            $comentarioNegocio !== '' ? $comentarioNegocio : null,
+            $ahora,
+            $scoreNegocio,
+            (int) $pedido['id_negocio'],
+            (int) $_SESSION['id_usuario']
+        ]);
+    } else {
+        $pdo->prepare(
+            'INSERT INTO calificacion (id_negocio, id_usuario, comentario, fecha, puntuacion) VALUES (?, ?, ?, ?, ?)'
+        )->execute([
+            (int) $pedido['id_negocio'],
+            (int) $_SESSION['id_usuario'],
+            $comentarioNegocio !== '' ? $comentarioNegocio : null,
+            $ahora,
+            $scoreNegocio
+        ]);
+    }
 }
 
 // 2. Guardar calificación de repartidor si se envió
@@ -98,19 +112,31 @@ if ($scoreRepartidor && $scoreRepartidor >= 1 && $scoreRepartidor <= 5) {
         }
     }
 
-    $stmtRep = $pdo->prepare(
-        "INSERT INTO calificacion_repartidor (id_repartidor, id_usuario, id_pedido, comentario, fecha, puntuacion)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE comentario = VALUES(comentario), fecha = VALUES(fecha), puntuacion = VALUES(puntuacion)"
-    );
-    $stmtRep->execute([
-        $repartidorId,
-        (int) $_SESSION['id_usuario'],
-        $idPedido,
-        $comentarioRepartidor !== '' ? $comentarioRepartidor : null,
-        $ahora,
-        $scoreRepartidor
-    ]);
+    $chkRep = $pdo->prepare('SELECT 1 FROM calificacion_repartidor WHERE id_repartidor = ? AND id_usuario = ? AND id_pedido = ? LIMIT 1');
+    $chkRep->execute([$repartidorId, (int) $_SESSION['id_usuario'], $idPedido]);
+    if ($chkRep->fetchColumn()) {
+        $pdo->prepare(
+            'UPDATE calificacion_repartidor SET comentario = ?, fecha = ?, puntuacion = ? WHERE id_repartidor = ? AND id_usuario = ? AND id_pedido = ?'
+        )->execute([
+            $comentarioRepartidor !== '' ? $comentarioRepartidor : null,
+            $ahora,
+            $scoreRepartidor,
+            $repartidorId,
+            (int) $_SESSION['id_usuario'],
+            $idPedido
+        ]);
+    } else {
+        $pdo->prepare(
+            'INSERT INTO calificacion_repartidor (id_repartidor, id_usuario, id_pedido, comentario, fecha, puntuacion) VALUES (?, ?, ?, ?, ?, ?)'
+        )->execute([
+            $repartidorId,
+            (int) $_SESSION['id_usuario'],
+            $idPedido,
+            $comentarioRepartidor !== '' ? $comentarioRepartidor : null,
+            $ahora,
+            $scoreRepartidor
+        ]);
+    }
 }
 
 responder(true, '¡Gracias por calificar tu experiencia!', 200, $idPedido, $isJson);

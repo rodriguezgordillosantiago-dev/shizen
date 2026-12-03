@@ -10,6 +10,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 require_once __DIR__ . '/../clases/Categoria.php';
+require_once __DIR__ . '/../clases/Favorito.php';
 require_once __DIR__ . '/../clases/Plato.php';
 require_once __DIR__ . '/../funciones/funciones.php';
 
@@ -20,6 +21,11 @@ if (!in_array($orden, ['relevance', 'low', 'high'], true)) {
 }
 $categoria = null;
 $platos = [];
+$favoriteItemIds = [];
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 
 try {
     $categoria = Categoria::buscar($rawCategoria);
@@ -28,6 +34,8 @@ try {
     if ($categoriaId > 0) {
         $platos = Plato::obtenerPorCategoria($categoriaId, $orden);
     }
+
+    $favoriteItemIds = Favorito::obtenerIdsMenuPorUsuario((int) ($_SESSION['id_usuario'] ?? 0));
 } catch (Throwable $e) {
     error_log('Error al cargar categoría en POO: ' . $e->getMessage());
     $categoria = null;

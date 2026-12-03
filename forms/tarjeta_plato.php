@@ -78,8 +78,22 @@ $_c_data_cat     = isset($cardDataCat) && $cardDataCat !== '' ? ' data-cat="' . 
 $_c_extra_class  = !empty($cardExtraClass) ? ' ' . htmlspecialchars((string)$cardExtraClass, ENT_QUOTES, 'UTF-8') : '';
 $_c_btn_text     = htmlspecialchars($cardButtonText ?? 'Añadir al carrito', ENT_QUOTES, 'UTF-8');
 ?>
+<?php
+$_c_modal_json = htmlspecialchars(json_encode([
+  "id" => $_c_id,
+  "name" => $_c_nombre,
+  "price" => $_c_precio_final,
+  "originalPrice" => $_c_has_promo ? $_c_precio_orig : null,
+  "restaurant" => $_c_negocio ?: 'Shizen',
+  "businessId" => $_c_negocio_id,
+  "img" => $_c_img,
+  "description" => $_c_desc,
+  "rating" => $_c_rating ?: '4.8',
+  "time" => '25-35 min'
+], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8');
+?>
 <article class="dish-card<?= $_c_extra_class ?>"<?= $_c_data_cat ?>>
-  <div class="dish-img" style="background-image: url('<?= htmlspecialchars($_c_img, ENT_QUOTES, 'UTF-8') ?>')">
+  <div class="dish-img" style="cursor:pointer; background-image: url('<?= htmlspecialchars($_c_img, ENT_QUOTES, 'UTF-8') ?>')" onclick="openProductModal(<?= $_c_modal_json ?>, <?= $_c_has_promo ? 'true' : 'false' ?>)">
     <?php if ($_c_has_promo): ?>
       <span class="dish-promo-badge">
         <?= $_c_desc_pct > 0 ? '-' . $_c_desc_pct . '%' : '🔥 PROMOCIÓN' ?>
@@ -92,7 +106,7 @@ $_c_btn_text     = htmlspecialchars($cardButtonText ?? 'Añadir al carrito', ENT
 
     <?php if ($_c_show_fav && $_c_id > 0): ?>
       <?php if (!empty($_SESSION['id_usuario'])): ?>
-        <form method="post" action="php/favorito.php" class="dish-favorite-form">
+        <form method="post" action="php/favorito.php" class="dish-favorite-form" onclick="event.stopPropagation()">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_c_csrf, ENT_QUOTES, 'UTF-8') ?>">
           <input type="hidden" name="id_menu_item" value="<?= $_c_id ?>">
           <input type="hidden" name="id_negocio" value="<?= $_c_negocio_id ?>">
@@ -102,7 +116,7 @@ $_c_btn_text     = htmlspecialchars($cardButtonText ?? 'Añadir al carrito', ENT
           </button>
         </form>
       <?php else: ?>
-        <a class="favorite-button dish-favorite-button" href="#login" onclick="openAccessModal('<?= htmlspecialchars($_c_redirect, ENT_QUOTES, 'UTF-8') ?>'); return false;" aria-label="Inicia sesión para agregar el plato a favoritos" title="Inicia sesión para agregar el plato a favoritos">
+        <a class="favorite-button dish-favorite-button" href="#login" onclick="event.stopPropagation(); openAccessModal('<?= htmlspecialchars($_c_redirect, ENT_QUOTES, 'UTF-8') ?>'); return false;" aria-label="Inicia sesión para agregar el plato a favoritos" title="Inicia sesión para agregar el plato a favoritos">
           <?php include __DIR__ . '/icono_corazon.php'; ?>
         </a>
       <?php endif; ?>
@@ -110,7 +124,7 @@ $_c_btn_text     = htmlspecialchars($cardButtonText ?? 'Añadir al carrito', ENT
   </div>
 
   <div class="dish-body">
-    <div class="dish-name"><?= htmlspecialchars($_c_nombre, ENT_QUOTES, 'UTF-8') ?></div>
+    <div class="dish-name" style="cursor:pointer;" onclick="openProductModal(<?= $_c_modal_json ?>, <?= $_c_has_promo ? 'true' : 'false' ?>)"><?= htmlspecialchars($_c_nombre, ENT_QUOTES, 'UTF-8') ?></div>
     <?php if ($_c_negocio !== ''): ?>
       <div class="dish-restaurant">🏪 <?= htmlspecialchars($_c_negocio, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
@@ -139,7 +153,7 @@ $_c_btn_text     = htmlspecialchars($cardButtonText ?? 'Añadir al carrito', ENT
       <button
         class="btn-add-cart"
         type="button"
-        onclick='addToCart(<?= json_encode([
+        onclick='event.stopPropagation(); addToCart(<?= json_encode([
           "id" => $_c_id,
           "name" => $_c_nombre,
           "price" => $_c_precio_final,
@@ -154,7 +168,7 @@ $_c_btn_text     = htmlspecialchars($cardButtonText ?? 'Añadir al carrito', ENT
 <?php
 // Limpieza de variables para evitar fugas en iteraciones
 unset(
-    $_c_id, $_c_nombre, $_c_desc, $_c_img, $_c_negocio, $_c_negocio_id,
+    $_c_modal_json, $_c_id, $_c_nombre, $_c_desc, $_c_img, $_c_negocio, $_c_negocio_id,
     $_c_precio_orig, $_c_has_promo, $_c_precio_final, $_c_desc_pct,
     $_c_tag, $_c_rating, $_c_meta_extra, $_c_show_fav, $_c_is_fav,
     $_c_csrf, $_c_redirect, $_c_data_cat, $_c_extra_class, $_c_btn_text,

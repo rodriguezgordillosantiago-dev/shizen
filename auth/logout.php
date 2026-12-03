@@ -6,11 +6,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_name('SHIZEN_CLIENTE_SESSION');
-    session_start();
-}
-
 if (
     $_SERVER['REQUEST_METHOD'] !== 'POST'
     || empty($_SESSION['csrf_token'])

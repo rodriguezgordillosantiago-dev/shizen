@@ -69,9 +69,9 @@ class Plato
             LEFT JOIN menu_items m ON p.id_menu_item = m.id_menu_item
             LEFT JOIN negocios n ON n.id_negocio = COALESCE(p.id_negocio, m.id_negocio)
             LEFT JOIN categorias c ON m.id_categoria = c.id_categoria
-            WHERE p.activo = 1
-              AND (p.fecha_inicio IS NULL OR p.fecha_inicio <= CURDATE())
-              AND (p.fecha_fin IS NULL OR p.fecha_fin >= CURDATE())
+            WHERE p.activo = TRUE
+              AND (p.fecha_inicio IS NULL OR p.fecha_inicio <= CURRENT_DATE)
+              AND (p.fecha_fin IS NULL OR p.fecha_fin >= CURRENT_DATE)
             ORDER BY p.id_promocion DESC
         ');
         return $stmt->fetchAll();
