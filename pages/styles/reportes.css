@@ -1,0 +1,30 @@
+.shizen-report-widget{position:static}
+.shizen-report-trigger.ayuda{position:fixed;right:14px;bottom:14px;z-index:50;box-sizing:content-box;width:60px;height:60px;padding:0;border:2px solid #fff;border-radius:50%;background:radial-gradient(circle at 40% 35%,#66BB6A,#2E7D32);box-shadow:0 6px 18px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.shizen-report-trigger.ayuda:hover{background:radial-gradient(circle at 40% 35%,#66BB6A,#2E7D32);transform:translateY(-2px);box-shadow:0 10px 22px rgba(0,0,0,.28)}
+.shizen-report-trigger.ayuda:focus-visible{outline:3px solid rgba(67,160,71,.55);outline-offset:3px}
+.shizen-report-trigger.ayuda .ayuda-art{position:absolute;inset:0;display:block;overflow:hidden;border-radius:50%}
+.shizen-report-trigger.ayuda .ayuda-art img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:350%;height:350%;max-width:none;display:block;object-fit:contain;image-rendering:pixelated}
+.shizen-report-trigger .insignia{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #2E7D32;color:#2E7D32;font-size:14px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.shizen-report-trigger .tip{position:absolute;right:calc(100% + 12px);top:50%;transform:translate(6px,-50%);white-space:nowrap;background:#1B3D1F;color:#fff;font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.shizen-report-trigger:hover .tip,.shizen-report-trigger:focus-visible .tip{opacity:1;transform:translate(0,-50%)}
+.shizen-report-dialog{width:min(100% - 32px,460px);max-width:460px;max-height:min(90vh,760px);margin:auto;padding:0;overflow:auto;border:0;border-radius:20px;background:#fff;box-shadow:0 24px 80px rgba(14,32,15,.28)}
+.shizen-report-dialog::backdrop{background:rgba(17,34,19,.52);backdrop-filter:blur(3px)}
+.shizen-report-sheet{display:grid;gap:15px;padding:24px}
+.shizen-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.shizen-report-heading h2{display:flex;align-items:center;gap:9px;margin:0;color:#273d2a;font-family:inherit;font-size:1.14rem}
+.shizen-report-heading h2 svg{width:20px;height:20px;color:#3a8c3f}
+.shizen-report-close{display:grid;place-items:center;width:35px;height:35px;flex:0 0 auto;border:0;border-radius:50%;background:#f0f5ef;color:#546655;cursor:pointer}
+.shizen-report-close svg{width:18px;height:18px}
+.shizen-report-field{display:grid;gap:8px;color:#46584a;font-size:.84rem;font-weight:700}
+.shizen-report-field select,.shizen-report-field input,.shizen-report-field textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d5dfd3;border-radius:10px;background:#fff;color:#293d2c;font:inherit;font-size:.87rem;font-weight:400}
+.shizen-report-field textarea{min-height:106px;resize:vertical}
+.shizen-report-field select:focus,.shizen-report-field input:focus,.shizen-report-field textarea:focus{outline:3px solid rgba(58,140,63,.2);border-color:#3a8c3f}
+.shizen-report-order-field[hidden],.shizen-report-hint[hidden],.shizen-report-error[hidden]{display:none}
+.shizen-report-hint{margin:-8px 0 0;color:#778378;font-size:.76rem;line-height:1.4}
+.shizen-report-error{margin:0;padding:10px 12px;border-radius:9px;background:#fff0ee;color:#9a4138;font-size:.82rem}
+.shizen-report-submit{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;padding:12px 16px;border:0;border-radius:11px;background:#3a8c3f;color:#fff;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer}
+.shizen-report-submit:hover{background:#2d6a34}
+.shizen-report-submit:disabled{opacity:.6;cursor:wait}
+.shizen-report-submit svg{width:17px;height:17px}
+@media(max-width:700px){.shizen-report-trigger.ayuda{bottom:78px}}
+@media(max-width:620px){.shizen-report-sheet{padding:20px}.shizen-report-dialog{max-height:88vh}}

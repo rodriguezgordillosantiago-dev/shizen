@@ -1,126 +1,198 @@
-/* ── Shizen — floating chat panel ─────────────────────────────── */
+﻿/* ── Shizen Repartidor: Chat con el cliente ─────────────────────────────── */
 
-function _getChatMessages() {
+const quickRepartidorChips = [
+  "Estoy en la puerta",
+  "Llego en 5 min",
+  "No encuentro la dirección",
+  "Te llamo ahora"
+];
+
+function _getRepartidorMsgs(pedidoId) {
   try {
-    const s = sessionStorage.getItem("shizen_chat_mensajes");
-    return s ? JSON.parse(s) : [];
+    const key = "shizen_chat_rep_" + (pedidoId || "default");
+    const s = sessionStorage.getItem(key);
+    return s ? JSON.parse(s) : [
+      { from: "repartidor", text: "Hola, ya recogí tu pedido y voy en camino.", t: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) }
+    ];
   } catch {
     return [];
   }
 }
 
-function _setChatMessages(msgs) {
+function _saveRepartidorMsgs(pedidoId, msgs) {
   try {
-    sessionStorage.setItem("shizen_chat_mensajes", JSON.stringify(msgs));
+    const key = "shizen_chat_rep_" + (pedidoId || "default");
+    sessionStorage.setItem(key, JSON.stringify(msgs));
   } catch {}
 }
 
 function initChat() {
-  const root = document.getElementById('chat-root');
-  if (!root) return;
+  let root = document.getElementById("chat-root");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "chat-root";
+    document.body.appendChild(root);
+  }
+
   root.innerHTML = `
-    <!-- FAB button -->
-    <button id="chat-fab" onclick="openChat()"
-      style="position:absolute;bottom:76px;right:14px;width:52px;height:52px;
-             background:linear-gradient(135deg,#4c9540,#2d6b22);
-             border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
-             box-shadow:0 4px 16px rgba(76,149,64,.45);cursor:pointer;z-index:50;
-             transition:transform .2s,box-shadow .2s">
-      <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-          d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-      </svg>
-      <span id="chat-notif" style="position:absolute;top:-2px;right:-2px;width:14px;height:14px;
-        background:#f97316;border-radius:50%;border:2px solid white;display:block"></span>
-    </button>
-
-    <!-- Chat panel -->
-    <div id="chat-panel"
-      style="position:absolute;bottom:68px;left:0;right:0;height:400px;background:white;
-             border-radius:20px 20px 0 0;box-shadow:0 -8px 32px rgba(0,0,0,.15);
-             display:none;flex-direction:column;z-index:51;overflow:hidden">
-
-      <!-- Header -->
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(0,0,0,.07)">
-        <div style="display:flex;align-items:center;gap:10px">
-          <img src="../assets/logo-color.png" alt="Shizen" style="height:30px;width:80px;object-fit:contain">
+    <div id="chat-rep-overlay" class="chat-repartidor-overlay" onclick="if(event.target===this)closeChat()">
+      <div class="chat-repartidor-sheet">
+        <!-- Top header -->
+        <div class="chat-rep-top">
           <div>
-            <p style="margin:0;font-size:13px;font-weight:700;color:#1a1a1a">Soporte Shizen</p>
-            <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#22c55e;font-weight:600">
-              <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block"></span>
-              En línea
-            </span>
+            <b id="chat-rep-title">Pedido #PED-1042</b>
+            <small id="chat-rep-sub">Cliente · Dirección de entrega</small>
+          </div>
+          <div class="chat-rep-actions">
+            <button class="chat-rep-call" id="chat-rep-call-btn" onclick="callClient()" aria-label="Llamar al cliente">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/>
+              </svg>
+            </button>
+            <button class="chat-rep-close" onclick="closeChat()" aria-label="Cerrar chat">✕</button>
           </div>
         </div>
-        <button onclick="closeChat()" style="background:none;border:none;cursor:pointer;padding:4px;border-radius:50%;line-height:0">
-          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#6b7280" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
 
-      <!-- Messages -->
-      <div id="chat-msgs" style="flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;
-        -ms-overflow-style:none;scrollbar-width:none"></div>
+        <!-- Info bar -->
+        <div class="chat-rep-info" id="chat-rep-info-bar">
+          <span>En camino al cliente</span>
+          <button class="act" onclick="closeChat(); if(typeof openModalDelivery==='function')openModalDelivery();">Marcar entregado</button>
+        </div>
 
-      <!-- Input -->
-      <div style="padding:10px 12px;border-top:1px solid rgba(0,0,0,.07);display:flex;gap:8px;align-items:center">
-        <input id="chat-input" type="text" placeholder="Escribe un mensaje..."
-          onkeydown="if(event.key==='Enter')sendMsg()"
-          style="flex:1;background:#f4f4f5;border:none;border-radius:24px;padding:8px 14px;
-                 font-size:13px;font-family:'Nunito',sans-serif;outline:none">
-        <button onclick="sendMsg()"
-          style="width:36px;height:36px;border-radius:50%;background:#4c9540;border:none;cursor:pointer;
-                 display:flex;align-items:center;justify-content:center;shrink-0;
-                 transition:background .2s">
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
-          </svg>
-        </button>
+        <!-- Messages -->
+        <div class="chat-rep-msgs" id="chat-rep-msgs-list"></div>
+
+        <!-- Chips -->
+        <div class="chat-rep-chips" id="chat-rep-chips-box"></div>
+
+        <!-- Input Form -->
+        <form class="chat-rep-form" id="chat-rep-form" onsubmit="handleRepartidorSend(event)">
+          <input class="chat-rep-in" id="chat-rep-input" placeholder="Escribe al cliente..." aria-label="Mensaje">
+          <button type="submit" class="chat-rep-send" aria-label="Enviar">➤</button>
+        </form>
+
+        <!-- Done State -->
+        <div class="chat-rep-done" id="chat-rep-done-box" style="display:none;">
+          <h3>Pedido entregado</h3>
+          <p>Este chat ya no está disponible. Cuando salgas con otro pedido, su chat aparecerá aquí.</p>
+        </div>
       </div>
     </div>
   `;
 
-  renderMessages();
+  // Render quick chips
+  const chipsBox = document.getElementById("chat-rep-chips-box");
+  if (chipsBox) {
+    chipsBox.innerHTML = quickRepartidorChips
+      .map(c => `<button type="button" class="chat-rep-chip" onclick="sendRepartidorChip('${c}')">${c}</button>`)
+      .join("");
+  }
 }
 
-function renderMessages() {
-  const container = document.getElementById('chat-msgs');
-  if (!container) return;
-  const msgs = _getChatMessages();
-  container.innerHTML = msgs.map(m => {
-    const isMe = m.de === 'yo';
-    return `
-      <div style="display:flex;justify-content:${isMe ? 'flex-end' : 'flex-start'}">
-        <div style="max-width:75%;padding:8px 12px;border-radius:${isMe ? '16px 16px 4px 16px' : '16px 16px 16px 4px'};
-          background:${isMe ? '#4c9540' : '#f1f1f1'};color:${isMe ? 'white' : '#1a1a1a'}">
-          <p style="margin:0;font-size:12px;line-height:1.4">${m.texto}</p>
-          <p style="margin:2px 0 0;font-size:9px;color:${isMe ? 'rgba(255,255,255,.6)' : '#9ca3af'}">${m.hora}</p>
-        </div>
-      </div>`;
-  }).join('');
-  container.scrollTop = container.scrollHeight;
-}
+let activeChatOrder = null;
 
 function openChat() {
-  document.getElementById('chat-fab').style.display = 'none';
-  document.getElementById('chat-panel').style.display = 'flex';
-  renderMessages();
+  initChat();
+
+  // Tomamos el pedido activo si existe en la pantalla de activos
+  if (typeof pedidosActivos !== "undefined" && pedidosActivos.length > 0 && typeof currentIndex !== "undefined") {
+    activeChatOrder = pedidosActivos[currentIndex] || pedidosActivos[0];
+  }
+
+  const p = activeChatOrder;
+  const isDelivered = p && ((p.entrega_estado || '').toLowerCase() === 'entregado' || (p.pedido_estado || '').toLowerCase() === 'entregado');
+
+  const titleEl = document.getElementById("chat-rep-title");
+  const subEl = document.getElementById("chat-rep-sub");
+  const doneBox = document.getElementById("chat-rep-done-box");
+  const msgsList = document.getElementById("chat-rep-msgs-list");
+  const chipsBox = document.getElementById("chat-rep-chips-box");
+  const formBox = document.getElementById("chat-rep-form");
+  const infoBar = document.getElementById("chat-rep-info-bar");
+  const callBtn = document.getElementById("chat-rep-call-btn");
+
+  if (p) {
+    if (titleEl) titleEl.textContent = "Pedido #" + (p.id_pedido || "---");
+    if (subEl) subEl.textContent = (p.cliente_nombre || "Cliente") + " · " + (p.direccion_entrega || "Bogotá");
+  }
+
+  if (isDelivered) {
+    if (doneBox) doneBox.style.display = "flex";
+    if (msgsList) msgsList.style.display = "none";
+    if (chipsBox) chipsBox.style.display = "none";
+    if (formBox) formBox.style.display = "none";
+    if (infoBar) infoBar.style.display = "none";
+    if (callBtn) callBtn.style.display = "none";
+  } else {
+    if (doneBox) doneBox.style.display = "none";
+    if (msgsList) msgsList.style.display = "flex";
+    if (chipsBox) chipsBox.style.display = "flex";
+    if (formBox) formBox.style.display = "flex";
+    if (infoBar) infoBar.style.display = "flex";
+    if (callBtn) callBtn.style.display = "grid";
+    renderRepartidorMessages();
+  }
+
+  const overlay = document.getElementById("chat-rep-overlay");
+  if (overlay) overlay.classList.add("is-open");
 }
 
 function closeChat() {
-  document.getElementById('chat-panel').style.display = 'none';
-  document.getElementById('chat-fab').style.display = 'flex';
+  const overlay = document.getElementById("chat-rep-overlay");
+  if (overlay) overlay.classList.remove("is-open");
 }
 
-function sendMsg() {
-  const input = document.getElementById('chat-input');
-  const text = input.value.trim();
-  if (!text) return;
-  const msgs = _getChatMessages();
-  const time = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
-  msgs.push({ id: Date.now(), de: 'yo', texto: text, hora: time });
-  _setChatMessages(msgs);
-  input.value = '';
-  renderMessages();
+function renderRepartidorMessages() {
+  const list = document.getElementById("chat-rep-msgs-list");
+  if (!list) return;
+
+  const pedidoId = activeChatOrder ? activeChatOrder.id_pedido : "default";
+  const msgs = _getRepartidorMsgs(pedidoId);
+
+  list.innerHTML = msgs.map(m => {
+    const isMe = m.from === "repartidor";
+    return `
+      <div class="chat-rep-b ${isMe ? 'me' : ''}">
+        ${escapeHtml(m.text)}
+        <small>${m.t || ''}</small>
+      </div>
+    `;
+  }).join("");
+
+  list.scrollTop = list.scrollHeight;
 }
+
+function handleRepartidorSend(e) {
+  if (e) e.preventDefault();
+  const input = document.getElementById("chat-rep-input");
+  if (!input) return;
+  const txt = input.value.trim();
+  if (!txt) return;
+  input.value = "";
+  sendRepartidorMessage(txt);
+}
+
+function sendRepartidorChip(text) {
+  sendRepartidorMessage(text);
+}
+
+function sendRepartidorMessage(text) {
+  const pedidoId = activeChatOrder ? activeChatOrder.id_pedido : "default";
+  const msgs = _getRepartidorMsgs(pedidoId);
+  const time = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+  msgs.push({ from: "repartidor", text: text, t: time });
+  _saveRepartidorMsgs(pedidoId, msgs);
+  renderRepartidorMessages();
+}
+
+function callClient() {
+  alert("Iniciando llamada al cliente...");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initChat();
+});

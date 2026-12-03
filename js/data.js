@@ -76,8 +76,6 @@ function iniciarBotonEstadoRepartidor() {
 }
 
 // ── Servicios API conectados a PHP y MySQL ──
-const MAX_ACTIVOS = 4;
-
 async function cargarEntregas(tipo) {
   const url =
     _resolveUrl("php/entregas.php") + "?type=" + encodeURIComponent(tipo);
@@ -131,13 +129,6 @@ async function actualizarEntrega(action, id) {
 
 function fmt(n) {
   return "$" + Number(n).toLocaleString("es-CO");
-}
-
-function nowTime() {
-  return new Date().toLocaleTimeString("es-CO", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 // Actualiza los badges de la barra de navegación consultando la BD

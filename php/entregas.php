@@ -7,6 +7,8 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('SHIZEN_REPARTIDOR_SESSION');
     session_start();
 }
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_repartidor_bloquear_si_baneado();
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -39,8 +41,8 @@ $action = (string)($_POST['action'] ?? $_GET['action'] ?? 'list');
 if ($action === 'stats') {
     $stmt = $db->prepare(
         'SELECT u.nombre, u.apellido,
-                COUNT(CASE WHEN e.fecha_entrega IS NOT NULL AND DATE(e.fecha_entrega) = CURDATE() THEN 1 END) AS entregas_hoy,
-                COALESCE(SUM(CASE WHEN e.fecha_entrega IS NOT NULL AND DATE(e.fecha_entrega) = CURDATE() THEN c.total ELSE 0 END), 0) AS ganancias_hoy,
+                COUNT(CASE WHEN e.fecha_entrega IS NOT NULL AND e.fecha_entrega::date = CURRENT_DATE THEN 1 END) AS entregas_hoy,
+                COALESCE(SUM(CASE WHEN e.fecha_entrega IS NOT NULL AND e.fecha_entrega::date = CURRENT_DATE THEN c.total ELSE 0 END), 0) AS ganancias_hoy,
                 COALESCE(AVG(cr.puntuacion), 0) AS calificacion
            FROM repartidor r
            JOIN usuario u ON u.id_usuario = r.id_usuario
@@ -86,13 +88,20 @@ if ($action === 'accept') {
     $codigoR = generarCodigoRepartidor($deliveryId);
 
     $stmt = $db->prepare(
-        "UPDATE entrega
+        "UPDATE entrega e
             SET id_repartidor = :courier,
                 fecha_asignacion = NOW(),
-                estado = 'Asignado'
-          WHERE id_entrega = :delivery
-            AND id_repartidor IS NULL
-            AND estado = 'Pendiente'"
+                estado = 'asignado'
+          WHERE e.id_entrega = :delivery
+            AND e.id_repartidor IS NULL
+            AND LOWER(BTRIM(e.estado)) = 'pendiente'
+            AND EXISTS (
+                SELECT 1
+                  FROM compra c
+                  JOIN pedido p ON p.id_pedido = c.id_pedido
+                 WHERE c.id_compra = e.id_compra
+                   AND LOWER(BTRIM(p.estado)) IN ('en preparacion', 'preparado', 'asignado')
+            )"
     );
     $stmt->execute(['courier' => $courierId, 'delivery' => $deliveryId]);
 
@@ -149,24 +158,24 @@ if ($action === 'accept') {
         if ($repUid > 0) {
             if (strtolower((string)$recipient['pedido_estado']) === 'preparado') {
                 $db->prepare(
-                    'INSERT INTO notificacion
+                    "INSERT INTO notificacion
                         (id_usuario, audiencia, id_pedido, tipo, titulo, mensaje)
-                     VALUES (:user_id, "repartidor", :pedido, "pedido_preparado", :titulo, :mensaje)'
+                     VALUES (:user_id, 'repartidor', :pedido, 'pedido_preparado', :titulo, :mensaje)"
                 )->execute([
                     'user_id' => $repUid,
                     'pedido'  => (int)$recipient['id_pedido'],
-                    'titulo'  => '✅ ¡Pedido listo para recoger!',
+                    'titulo'  => '¡Pedido listo para recoger!',
                     'mensaje' => 'El pedido #' . (int)$recipient['id_pedido'] . ' ya está preparado y puedes recogerlo en el negocio.',
                 ]);
             } elseif (!empty($recipient['tiempo_preparacion'])) {
                 $db->prepare(
-                    'INSERT INTO notificacion
+                    "INSERT INTO notificacion
                         (id_usuario, audiencia, id_pedido, tipo, titulo, mensaje)
-                     VALUES (:user_id, "repartidor", :pedido, "tiempo_preparacion", :titulo, :mensaje)'
+                     VALUES (:user_id, 'repartidor', :pedido, 'tiempo_preparacion', :titulo, :mensaje)"
                 )->execute([
                     'user_id' => $repUid,
                     'pedido'  => (int)$recipient['id_pedido'],
-                    'titulo'  => '⏱️ Preparación: ' . (int)$recipient['tiempo_preparacion'] . ' min',
+                    'titulo'  => 'Preparación: ' . (int)$recipient['tiempo_preparacion'] . ' min',
                     'mensaje' => 'El pedido #' . (int)$recipient['id_pedido'] . ' estará listo en aproximadamente ' . (int)$recipient['tiempo_preparacion'] . ' minutos.',
                 ]);
             }
@@ -204,7 +213,7 @@ if ($action === 'advance') {
         exit;
     }
 
-    if ((string)$delivery['estado'] !== 'Recogido en negocio') {
+    if (strtolower(trim((string)$delivery['estado'])) !== 'recogido en negocio') {
         http_response_code(409);
         echo json_encode(['error' => 'El negocio aún no valida la recogida del pedido.']);
         exit;
@@ -212,8 +221,8 @@ if ($action === 'advance') {
 
     $db->beginTransaction();
     try {
-        $db->prepare("UPDATE entrega SET estado = 'En camino' WHERE id_entrega = :delivery")->execute(['delivery' => $deliveryId]);
-        $db->prepare("UPDATE pedido SET estado = 'En camino' WHERE id_pedido = :order")->execute(['order' => $delivery['id_pedido']]);
+        $db->prepare("UPDATE entrega SET estado = 'en camino' WHERE id_entrega = :delivery")->execute(['delivery' => $deliveryId]);
+        $db->prepare("UPDATE pedido SET estado = 'en camino' WHERE id_pedido = :order")->execute(['order' => $delivery['id_pedido']]);
         $db->commit();
         echo json_encode(['status' => 'picked_up']);
     } catch (Throwable $e) {
@@ -246,7 +255,7 @@ if ($action === 'deliver_client_code') {
 
     $codigoEsperado = trim((string)$delivery['codigo_entrega']);
 
-    if ($delivery['estado'] !== 'En camino' || !empty($delivery['fecha_confirmacion']) || !hash_equals($codigoEsperado, $codigoIngresado)) {
+    if (strtolower(trim((string)$delivery['estado'])) !== 'en camino' || !empty($delivery['fecha_confirmacion']) || !hash_equals($codigoEsperado, $codigoIngresado)) {
         http_response_code(422);
         echo json_encode(['error' => 'Código incorrecto. El código esperado es: ' . $codigoEsperado]);
         exit;
@@ -255,15 +264,14 @@ if ($action === 'deliver_client_code') {
     $db->beginTransaction();
     try {
         $update = $db->prepare("UPDATE entrega
-            SET estado = 'Entregado', fecha_entrega = NOW(), fecha_confirmacion = NOW()
-            WHERE id_entrega = :delivery AND estado = 'En camino' AND fecha_confirmacion IS NULL");
+            SET estado = 'entregado', fecha_entrega = NOW(), fecha_confirmacion = NOW()
+            WHERE id_entrega = :delivery AND estado = 'en camino' AND fecha_confirmacion IS NULL");
         $update->execute(['delivery' => $deliveryId]);
         if ($update->rowCount() !== 1) {
             throw new RuntimeException('La entrega ya fue confirmada o no está en camino.');
         }
-        $db->prepare("UPDATE pedido SET estado = 'Entregado' WHERE id_pedido = :order")->execute(['order' => $delivery['id_pedido']]);
-        // Cerrar también la compra como Completada
-        $db->prepare("UPDATE compra SET estado = 'Completado' WHERE id_pedido = :order")->execute(['order' => $delivery['id_pedido']]);
+        $db->prepare("UPDATE pedido SET estado = 'entregado' WHERE id_pedido = :order")->execute(['order' => $delivery['id_pedido']]);
+        $db->prepare("UPDATE compra SET estado = 'completado' WHERE id_pedido = :order")->execute(['order' => $delivery['id_pedido']]);
         $db->commit();
 
         // ── Notificar a los 3: cliente, negocio y repartidor ─────────
@@ -292,7 +300,7 @@ if ($action === 'deliver_client_code') {
                     'aud'    => 'cliente',
                     'pid'    => $pedidoNum,
                     'tipo'   => 'pedido_entregado',
-                    'titulo' => '✅ ¡Pedido entregado!',
+                    'titulo' => '¡Pedido entregado!',
                     'msg'    => 'Tu pedido #' . $pedidoNum . ' fue entregado exitosamente. ¡Buen provecho!',
                 ]);
 
@@ -302,7 +310,7 @@ if ($action === 'deliver_client_code') {
                     'aud'    => 'negocio',
                     'pid'    => $pedidoNum,
                     'tipo'   => 'pedido_entregado',
-                    'titulo' => '✅ Pedido entregado al cliente',
+                    'titulo' => 'Pedido entregado al cliente',
                     'msg'    => 'El pedido #' . $pedidoNum . ' fue entregado exitosamente al cliente.',
                 ]);
 
@@ -316,7 +324,7 @@ if ($action === 'deliver_client_code') {
                         'aud'    => 'repartidor',
                         'pid'    => $pedidoNum,
                         'tipo'   => 'pedido_entregado',
-                        'titulo' => '🎉 ¡Entrega completada!',
+                        'titulo' => '¡Entrega completada!',
                         'msg'    => 'Completaste la entrega del pedido #' . $pedidoNum . '. ¡Buen trabajo!',
                     ]);
                 }
@@ -337,10 +345,10 @@ if ($action === 'deliver_client_code') {
 // ─── Listar entregas ──────────────────────────────────────────────────────────
 $type  = (string)($_GET['type'] ?? 'available');
 $where = $type === 'available'
-    ? 'e.id_repartidor IS NULL AND e.estado = "Pendiente"'
+    ? "e.id_repartidor IS NULL AND LOWER(BTRIM(e.estado)) = 'pendiente' AND LOWER(BTRIM(p.estado)) IN ('en preparacion', 'preparado', 'asignado')"
     : ($type === 'history'
         ? 'e.id_repartidor = :courier AND e.fecha_entrega IS NOT NULL'
-        : 'e.id_repartidor = :courier AND e.fecha_entrega IS NULL AND e.fecha_confirmacion IS NULL');
+        : "e.id_repartidor = :courier AND e.fecha_entrega IS NULL AND e.fecha_confirmacion IS NULL AND LOWER(BTRIM(p.estado)) IN ('en preparacion', 'preparado', 'asignado', 'recogido en negocio', 'en camino') AND LOWER(BTRIM(e.estado)) <> 'cancelado'");
 
 $sql = 'SELECT e.id_entrega, e.estado AS entrega_estado, e.fecha_entrega, e.codigo_entrega,
                c.total, p.id_pedido, p.direccion_entrega, p.estado AS pedido_estado,

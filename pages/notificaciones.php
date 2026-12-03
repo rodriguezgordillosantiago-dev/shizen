@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../BD/conexion.php';
+require_once __DIR__ . '/../auth/ban_guard.php';
+shizen_repartidor_bloquear_si_baneado();
 require_once __DIR__ . '/../php/nav.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -14,17 +16,30 @@ if ($userId <= 0) {
 }
 $db = obtenerConexion();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $db->prepare('UPDATE notificacion SET leida = 1 WHERE id_usuario = :usuario AND audiencia = "repartidor"')
+  $db->prepare("UPDATE notificacion SET leida = 1 WHERE id_usuario = :usuario AND audiencia = 'repartidor'")
     ->execute(['usuario' => $userId]);
 }
 $stmt = $db->prepare(
-  'SELECT titulo, mensaje, leida, fecha_creacion
+  "SELECT tipo, titulo, mensaje, leida, fecha_creacion
        FROM notificacion
-      WHERE id_usuario = :usuario AND audiencia = "repartidor"
-      ORDER BY fecha_creacion DESC LIMIT 50'
+      WHERE id_usuario = :usuario AND audiencia = 'repartidor'
+      ORDER BY fecha_creacion DESC LIMIT 50"
 );
 $stmt->execute(['usuario' => $userId]);
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+function iconoNotificacion(string $tipo): string
+{
+  $iconos = [
+    'pedido_preparado' => '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+    'tiempo_preparacion' => '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M12 5V3"/>',
+    'pedido_entregado' => '<path d="m16 16 2 2 4-4"/><path d="M12 22V12"/><path d="m2 7 10 5 10-5"/><path d="M2 12v7l10 5 10-5v-7"/>',
+  ];
+  $trazados = $iconos[$tipo] ?? '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>';
+
+  return '<svg class="lucide-icon notif-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' .
+    $trazados . '</svg>';
+}
 ?>
 <!doctype html>
 <html lang="es">
@@ -35,72 +50,8 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
   <title>Shizen repartidor · Avisos</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles/styles.css?v=20261009-final">
-  <style>
-    .notif-wrap {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      padding: 23px 16px 110px 16px;
-      overflow-y: auto;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      z-index: 2;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .notif-card {
-      box-sizing: border-box;
-      padding: 14px 16px;
-      border-radius: 20px;
-      background: #FFFFFF;
-      box-shadow: 0 4px 14px rgba(16, 40, 26, 0.08);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      border-left: 5px solid transparent;
-    }
-
-    .notif-card.unread {
-      border-left: 5px solid #4c9540;
-    }
-
-    .notif-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 700;
-      color: #163820;
-    }
-
-    .notif-msg {
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.35;
-      color: #4b7055;
-    }
-
-    .notif-time {
-      font-size: 11px;
-      font-weight: 500;
-      color: #6b8f6e;
-    }
-
-    .btn-readall {
-      height: 36px;
-      padding: 0 14px;
-      border-radius: 18px;
-      border: 0;
-      background: #2d6a31;
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-  </style>
+  <link rel="stylesheet" href="styles/styles.css?v=20261130-report-smiling-leaf-5">
+  <link rel="stylesheet" href="styles/notificaciones.css?v=1">
 </head>
 
 <body>
@@ -132,13 +83,16 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
       </div>
 
       <?php if (!$items): ?>
-        <div class="tarjeta-detalle-pedido" style="text-align:center;padding:32px 16px;color:#4b7055;">
-          <p style="margin:0;font-size:14px;font-weight:700;">No tienes avisos por el momento.</p>
+        <div class="tarjeta-detalle-pedido notif-empty-card">
+        <p class="notif-empty-message">No tienes avisos por el momento.</p>
         </div>
       <?php else: ?>
         <?php foreach ($items as $item): ?>
           <article class="notif-card <?= !(bool) $item['leida'] ? 'unread' : '' ?>">
-            <h2 class="notif-title"><?= htmlspecialchars((string) $item['titulo'], ENT_QUOTES, 'UTF-8') ?></h2>
+            <h2 class="notif-title">
+              <?= iconoNotificacion((string) $item['tipo']) ?>
+              <?= htmlspecialchars(ltrim(str_replace(["\u{2705}", "\u{23F1}\u{FE0F}", "\u{23F1}", "\u{1F389}"], '', (string) $item['titulo'])), ENT_QUOTES, 'UTF-8') ?>
+            </h2>
             <p class="notif-msg"><?= htmlspecialchars((string) $item['mensaje'], ENT_QUOTES, 'UTF-8') ?></p>
             <time class="notif-time"><?= htmlspecialchars((string) $item['fecha_creacion'], ENT_QUOTES, 'UTF-8') ?></time>
           </article>
@@ -152,6 +106,7 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 
   <script src="../js/data.js"></script>
+  <script src="../js/reportes.js?v=20261130-report-smiling-leaf-2"></script>
 </body>
 
 </html>

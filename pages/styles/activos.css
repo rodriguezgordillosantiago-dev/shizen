@@ -430,6 +430,44 @@
   cursor: pointer;
 }
 
+.pedido-acciones-secundarias {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pedido-acciones-secundarias .btn-secundario-accion {
+  min-width: 0;
+  gap: 4px;
+  padding: 0 3px;
+  font-size: clamp(10px, 3vw, 13px);
+  white-space: nowrap;
+}
+
+.pedido-acciones-secundarias .btn-secundario-accion svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+@media (max-width: 360px) {
+  .pedido-acciones-secundarias {
+    gap: 4px;
+  }
+
+  .pedido-acciones-secundarias .btn-secundario-accion {
+    gap: 2px;
+    padding: 0 1px;
+    font-size: 10px;
+  }
+
+  .pedido-acciones-secundarias .btn-secundario-accion svg {
+    width: 14px;
+    height: 14px;
+    flex-basis: 14px;
+  }
+}
+
 /* ── Caja de Código de Recogida (En Restaurante) ── */
 .codigo-recogida-box {
   box-sizing: border-box;

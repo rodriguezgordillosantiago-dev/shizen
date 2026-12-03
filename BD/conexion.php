@@ -1,33 +1,31 @@
 <?php
-/**
- * conexion.php
- * ---------------------------------------------------------
- * Conexión a la base de datos MySQL usando PDO.
- * Ajusta estas constantes si tu configuración de XAMPP es distinta
- * (por defecto XAMPP usa usuario "root" y contraseña vacía).
- * ---------------------------------------------------------
- */
+declare(strict_types=1);
 
-const DB_HOST = "127.0.0.1";
-const DB_NAME = "shizen";
-const DB_USER = "root";
-const DB_PASS = "";
-const DB_CHARSET = "utf8mb4";
+function obtenerConexion(): PDO
+{
+    static $pdo = null;
 
-function obtenerConexion(): PDO {
-    $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+    if ($pdo === null) {
+        $host = 'localhost';
+        $port = '5432';
+        $dbname = 'shizen'; // nombre de la BD
+        $user = 'shizen';         // usuario
+        $pass = '24120828';    // contraseña
 
-    $opciones = [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION, // Lanza excepciones en errores SQL
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,       // Resultados como arreglos asociativos
-        PDO::ATTR_EMULATE_PREPARES   => false,                  // Usa preparación real del driver (más seguro)
-    ];
+        $dsn = "pgsql:host={$host};port={$port};dbname={$dbname}";
 
-    try {
-        return new PDO($dsn, DB_USER, DB_PASS, $opciones);
-    } catch (PDOException $e) {
-        // No exponemos el mensaje real de la BD al usuario final, solo lo registramos.
-        error_log("Error de conexion a la base de datos: " . $e->getMessage());
-        throw new RuntimeException("No fue posible conectar con la base de datos.");
+        try {
+            $pdo = new PDO($dsn, $user, $pass, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            ]);
+        } catch (PDOException $e) {
+            die("Error de conexión: " . $e->getMessage());
+        }
     }
+
+    return $pdo;
 }
+
+// Opcional: deja $pdo disponible también por si algún archivo viejo la usa sin llamar a la función
+$pdo = obtenerConexion();

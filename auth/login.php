@@ -3,6 +3,8 @@ require_once __DIR__ . '/../BD/conexion.php';
 require_once __DIR__ . '/../funciones/funciones.php';
 session_name('SHIZEN_REPARTIDOR_SESSION');
 session_start();
+require_once __DIR__ . '/ban_guard.php';
+shizen_repartidor_bloquear_si_baneado();
 
 function mostrarErrorLogin(): void
 {
@@ -38,10 +40,13 @@ if (!$usuario || !password_verify($password, $usuario['password_hash'])) {
     mostrarErrorLogin();
 }
 
+$idUsuario = (int) ($usuario['id_usuario'] ?? $usuario['id'] ?? 0);
 session_regenerate_id(true);
-$_SESSION['id_usuario'] = $usuario['id'] ?? $usuario['id_usuario'] ?? null;
+$_SESSION['id_usuario'] = $idUsuario;
 $_SESSION['usuario_nombre'] = $usuario['nombre'];
 $_SESSION['usuario_email'] = $usuario['email'];
 $_SESSION['usuario_rol'] = 'repartidor';
-header('Location: ../pages/inicio.html');
+shizen_repartidor_bloquear_si_baneado($idUsuario);
+
+header('Location: ../pages/inicio.php');
 exit;

@@ -1,0 +1,82 @@
+.notif-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 23px 16px 110px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.notif-wrap .activos-logo-fila form {
+  margin: 0;
+}
+
+.notif-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-left: 5px solid transparent;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(16 40 26 / 8%);
+}
+
+.notif-card.unread {
+  border-left-color: #4c9540;
+}
+
+.notif-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #163820;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.notif-title-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.notif-msg {
+  margin: 0;
+  color: #4b7055;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.notif-time {
+  color: #6b8f6e;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.notif-empty-card {
+  padding: 32px 16px;
+  color: #4b7055;
+  text-align: center;
+}
+
+.notif-empty-message {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.btn-readall {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: #2d6a31;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
